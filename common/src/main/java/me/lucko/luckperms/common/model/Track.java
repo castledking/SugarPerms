@@ -42,8 +42,11 @@ import org.checkerframework.checker.nullness.qual.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
@@ -250,6 +253,57 @@ public final class Track {
     }
 
     /**
+     * Collects all groups inherited by the user in the exact contexts given and applicable to this track,
+     * de-duplicating any nodes for the same group.
+     *
+     * <p>A user may hold multiple nodes for the same group, e.g. a permanent node and a temporary one.
+     * These are distinct nodes, so they are collapsed to a single group here. The node kept is the one
+     * which grants the most: a permanent node where one exists, otherwise the node with the longest
+     * remaining duration.</p>
+     *
+     * @param user the user to find groups for
+     * @param context the context set to filter by
+     * @return the distinct groups (nodes) the user inherits on this track
+     */
+    private List<InheritanceNode> inheritanceNodesOnTrack(User user, ContextSet context) {
+        Map<String, InheritanceNode> nodes = user.normalData().inheritanceNodesInContext(context).stream()
+                .filter(Node::getValue)
+                .filter(node -> containsGroup(node.getGroupName()))
+                .collect(Collectors.toMap(
+                        InheritanceNode::getGroupName,
+                        Function.identity(),
+                        Track::preferredNode,
+                        LinkedHashMap::new
+                ));
+        return new ArrayList<>(nodes.values());
+    }
+
+    private static InheritanceNode preferredNode(InheritanceNode a, InheritanceNode b) {
+        if (a.getExpiry() == null) {
+            return a;
+        }
+        if (b.getExpiry() == null) {
+            return b;
+        }
+        return a.getExpiry().isAfter(b.getExpiry()) ? a : b;
+    }
+
+    /**
+     * Removes all inheritance nodes for the given group in the exact contexts given.
+     *
+     * <p>A user may hold both a permanent and a temporary node for the same group. These are
+     * distinct nodes, so removing just one would leave the user in the group. This method removes
+     * them all, regardless of expiry time.</p>
+     *
+     * @param user the user to modify
+     * @param context the context set to filter by
+     * @param group the name of the group to remove
+     */
+    private void removeAllInheritanceNodesForGroup(User user, ContextSet context, String group) {
+        user.removeIf(DataType.NORMAL, context, node -> node instanceof InheritanceNode && ((InheritanceNode) node).getGroupName().equalsIgnoreCase(group), false);
+    }
+
+    /**
      * Clear all of the groups within this track
      */
     public void clearGroups() {
@@ -264,11 +318,7 @@ public final class Track {
         }
 
         // find all groups that are inherited by the user in the exact contexts given and applicable to this track
-        List<InheritanceNode> nodes = user.normalData().inheritanceNodesInContext(context).stream()
-                .filter(Node::getValue)
-                .filter(node -> containsGroup(node.getGroupName()))
-                .distinct()
-                .collect(Collectors.toList());
+        List<InheritanceNode> nodes = inheritanceNodesOnTrack(user, context);
 
         if (nodes.isEmpty()) {
             if (!addToFirst) {
@@ -312,7 +362,7 @@ public final class Track {
             return PromotionResults.undefinedFailure();
         }
 
-        user.unsetNode(DataType.NORMAL, oldNode);
+        removeAllInheritanceNodesForGroup(user, context, old);
         user.setNode(DataType.NORMAL, oldNode.toBuilder().group(nextGroup.getName()).build(), true);
 
         if (context.isEmpty() && user.getPrimaryGroup().getStoredValue().orElse(GroupManager.DEFAULT_GROUP_NAME).equalsIgnoreCase(old)) {
@@ -329,11 +379,7 @@ public final class Track {
         }
 
         // find all groups that are inherited by the user in the exact contexts given and applicable to this track
-        List<InheritanceNode> nodes = user.normalData().inheritanceNodesInContext(context).stream()
-                .filter(Node::getValue)
-                .filter(node -> containsGroup(node.getGroupName()))
-                .distinct()
-                .collect(Collectors.toList());
+        List<InheritanceNode> nodes = inheritanceNodesOnTrack(user, context);
 
         if (nodes.isEmpty()) {
             return DemotionResults.notOnTrack();
@@ -356,7 +402,7 @@ public final class Track {
                 return DemotionResults.removedFromFirst(null);
             }
 
-            user.unsetNode(DataType.NORMAL, oldNode);
+            removeAllInheritanceNodesForGroup(user, context, old);
             this.plugin.getEventDispatcher().dispatchUserDemote(user, this, old, null, sender);
             return DemotionResults.removedFromFirst(old);
         }
@@ -366,7 +412,7 @@ public final class Track {
             return DemotionResults.malformedTrack(previous);
         }
 
-        user.unsetNode(DataType.NORMAL, oldNode);
+        removeAllInheritanceNodesForGroup(user, context, old);
         user.setNode(DataType.NORMAL, oldNode.toBuilder().group(previousGroup.getName()).build(), true);
 
         if (context.isEmpty() && user.getPrimaryGroup().getStoredValue().orElse(GroupManager.DEFAULT_GROUP_NAME).equalsIgnoreCase(old)) {

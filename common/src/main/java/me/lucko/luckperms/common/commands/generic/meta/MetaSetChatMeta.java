@@ -32,6 +32,7 @@ import me.lucko.luckperms.common.command.abstraction.GenericChildCommand;
 import me.lucko.luckperms.common.command.access.ArgumentPermissions;
 import me.lucko.luckperms.common.command.access.CommandPermission;
 import me.lucko.luckperms.common.command.spec.CommandSpec;
+import me.lucko.luckperms.common.command.tabcomplete.CompletionSupplier;
 import me.lucko.luckperms.common.command.tabcomplete.TabCompleter;
 import me.lucko.luckperms.common.command.tabcomplete.TabCompletions;
 import me.lucko.luckperms.common.command.utils.ArgumentList;
@@ -144,9 +145,31 @@ public class MetaSetChatMeta extends GenericChildCommand {
     }
 
     @Override
-    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, ArgumentList args) {
+    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, PermissionHolder target, ArgumentList args) {
+        CompletionSupplier chatMeta = TabCompletions.chatMeta(plugin, this.type, target, args);
         return TabCompleter.create()
-                .from(1, TabCompletions.contexts(plugin))
+                .at(0, chatMeta)
+                .at(1, partial -> {
+                    // if the first argument is a priority, then the meta value is
+                    // at this position, otherwise this position is for contexts
+                    if (priorityProvided(args)) {
+                        return chatMeta.supplyCompletions(partial);
+                    }
+                    return TabCompletions.contexts(plugin).supplyCompletions(partial);
+                })
+                .from(2, TabCompletions.contexts(plugin))
                 .complete(args);
+    }
+
+    private static boolean priorityProvided(ArgumentList args) {
+        if (args.isEmpty()) {
+            return false;
+        }
+        try {
+            Integer.parseInt(args.get(0));
+            return true;
+        } catch (NumberFormatException e) {
+            return false;
+        }
     }
 }

@@ -116,6 +116,15 @@ public class UserParentCommand extends ParentCommand<User, UserIdentifier> {
     }
 
     @Override
+    protected User getTabCompleteTarget(String target, LuckPermsPlugin plugin) {
+        UUID uuid = Uuids.parse(target);
+        if (uuid != null) {
+            return plugin.getUserManager().getIfLoaded(uuid);
+        }
+        return plugin.getUserManager().getByUsername(target);
+    }
+
+    @Override
     protected ReentrantLock getLockForTarget(UserIdentifier target) {
         return this.locks.get(target.getUniqueId());
     }
