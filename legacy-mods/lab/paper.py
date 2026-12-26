@@ -81,6 +81,7 @@ class Paper(run.Lab):
         self.bot("chat", "Alice", "/lp user Bob permission set a.b true", "chat .*do not have permission")
         self.unset("Alice", "luckperms.user.info")
         self.ok("/lp for players with its own permissions")
+        self.clicks()
         self.rcon("lp user Alice permission set lab.rcon true") # it doesn't wait for the answer
         self.checks("Alice", "lab.rcon", "true/true")
         x, y, z = map(int, self.join("Carol").split()[1:])

@@ -428,6 +428,15 @@ class Lab:
         self.unset("Alice", "minecraft.command.time", "world=overworld")
         self.ok("permissions survive a respawn")
 
+    def clicks(self):
+        """Since 1.7, there are texts to click."""
+        if self.minor >= 7:
+            self.set("Alice", "luckperms.user.permission.info", "true")
+            time.sleep(0.6)
+            self.bot("chat", "Alice", "/lp user Alice permission info", "click /lp user alice permission unset ")
+            self.unset("Alice", "luckperms.user.permission.info")
+            self.ok("texts to click")
+
     def commands(self):
         self.bot("chat", "Alice", "/lp info", f"chat .*({DENIED})", never="LuckPerms v")
         self.bot("chat", "Alice", "/lp user Alice permission set stolen.rights true", f"chat .*({DENIED})")
@@ -440,6 +449,7 @@ class Lab:
         self.bot("chat", "Alice", "/lp user Bob permission set a.b true", "chat .*do not have permission")
         self.unset("Alice", "luckperms.user.info")
         self.ok("/lp for players with its own permissions")
+        self.clicks()
         assert "Running LuckPerms" in self.rcon("lp info"), "nothing over RCON"
         self.ok("/lp answers over RCON")
         # A command block has the rights of an operator, but it isn't the console.

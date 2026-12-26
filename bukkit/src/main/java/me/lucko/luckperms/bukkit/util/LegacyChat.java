@@ -26,9 +26,8 @@
 package me.lucko.luckperms.bukkit.util;
 
 import me.lucko.luckperms.common.locale.TranslationManager;
+import net.kyori.adventure.platform.bukkit.BukkitComponentSerializer;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.md_5.bungee.api.chat.BaseComponent;
 import net.md_5.bungee.chat.ComponentSerializer;
 import org.bukkit.command.CommandSender;
@@ -47,9 +46,6 @@ import org.bukkit.entity.Player;
  */
 public final class LegacyChat {
     private LegacyChat() {}
-
-    // 16 colors, and hover events in the format used before 1.16
-    private static final GsonComponentSerializer SERIALIZER = GsonComponentSerializer.builder().downsampleColors().emitLegacyHoverEvent().build();
 
     private static final boolean PLAYERS_AFFECTED = arePlayersAffected();
     private static final boolean OTHERS_AFFECTED = areOthersAffected();
@@ -82,9 +78,9 @@ public final class LegacyChat {
         if (sender instanceof Player) {
             Player player = (Player) sender;
             Component rendered = TranslationManager.render(message, PlayerLocaleUtil.getLocale(player));
-            player.spigot().sendMessage(ComponentSerializer.parse(SERIALIZER.serialize(rendered)));
+            player.spigot().sendMessage(ComponentSerializer.parse(BukkitComponentSerializer.gson().serialize(rendered)));
         } else {
-            sender.sendMessage(LegacyComponentSerializer.legacySection().serialize(TranslationManager.render(message)));
+            sender.sendMessage(BukkitComponentSerializer.legacy().serialize(TranslationManager.render(message)));
         }
     }
 }

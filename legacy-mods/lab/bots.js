@@ -33,6 +33,13 @@ const forge = (c, data) => {
   else if (message === -1) send(-1, phase === 2 ? 4 : 5)
 }
 
+// what happens if a player clicks on a message, as far as a client of this age can tell
+const clicks = (name, c) => {
+  if (!c || typeof c !== 'object') return
+  if (c.clickEvent) say(name, 'click', c.clickEvent.value)
+  Object.values(c).forEach(part => clicks(name, part))
+}
+
 const actions = {
   join ({ name }) {
     const options = { host: '127.0.0.1', port: +port, username: name, auth: 'offline', version, keepAlive: true, hideErrors: true }
@@ -40,7 +47,7 @@ const actions = {
     options.protocolVersion = protocol
     if (forgeClient && protocol >= 47) c.tagHost = '\0FML\0'
     const end = reason => { if (players[name] === c) delete players[name]; say(name, 'end', String(reason)) }
-    c.on('chat', p => { let m; try { m = JSON.parse(p.message) } catch { m = p.message } say(name, 'chat', flat(m)) })
+    c.on('chat', p => { let m; try { m = JSON.parse(p.message) } catch { m = p.message } say(name, 'chat', flat(m)); clicks(name, m) })
     c.on('custom_payload', p => { if (forgeClient && p.channel === 'FML|HS') forge(c, p.data) })
     c.on('tab_complete', p => say(name, 'tab', p.matches.join(' ')))
     c.on('login', p => { say(name, 'login', `${p.dimension}`); say(name, 'mode', `${p.gameMode}`) })

@@ -85,7 +85,7 @@ One jar for the dedicated servers of Minecraft 1.3.2 to 1.12.2, on Forge from 1.
 
 ## Old Bukkit servers
 
-* **Chat on 1.7.10.** Spigot and Paper for 1.7.10 let 1.8 clients in, and their chat packet has a constructor for that. The adventure-platform library, also in its current version 4.4.1, takes it for the one of 1.19. Players then see no answer to `/lp`, and nothing says why. RCON and command blocks run `/lp`, but its answer ends in an error, as the library needs a class that Bukkit got in 1.8. SugarPerms sends these messages without the library.
+* **Chat on 1.7.10.** Spigot and Paper for 1.7.10 let 1.8 clients in, and their chat packet has a constructor for that. The adventure-platform library, also in its current version 4.4.1, takes it for the one of 1.19. Players then see no answer to `/lp`, and nothing says why. RCON and command blocks run `/lp`, but its answer ends in an error, as the library needs a class that Bukkit got in 1.8. SugarPerms sends these messages without the library. The same is offered to LuckPerms in [#4361](https://github.com/LuckPerms/LuckPerms/pull/4361).
 * **RCON.** `/lp` works there, but its answer gets lost, as with LuckPerms.
 * **Which jar.** 1.7.10 needs Bukkit-Legacy, which brings the libraries that such old servers lack. The Bukkit jar turns itself off there and says so. From 1.8.8 to 1.12.2 both work.
 * **Unverified.** CraftBukkit and Spigot of these versions, everything before 1.7.10, players on Paper 1.13 to 1.21, Vault, proxies and other plugins.

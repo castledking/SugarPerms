@@ -34,6 +34,7 @@ import me.lucko.luckperms.common.sender.Sender;
 import me.lucko.luckperms.common.sender.SenderFactory;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.json.JSONOptions;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.luckperms.api.util.Tristate;
@@ -45,8 +46,8 @@ import java.util.UUID;
 
 /** Senders are the game's own objects. Commands run by /execute and the like belong to the player behind them. */
 public class ModsSenderFactory extends SenderFactory<ModsPlugin, Object> {
-    // 16 colours, and hover texts as they were before Minecraft 1.16
-    private static final GsonComponentSerializer SERIALIZER = GsonComponentSerializer.builder().downsampleColors().emitLegacyHoverEvent().build();
+    // 16 colours, and texts to click or hover as they were in the first versions with them
+    private static final GsonComponentSerializer SERIALIZER = GsonComponentSerializer.builder().options(JSONOptions.byDataVersion().at(0)).build();
     /** The game cuts off everything after 119 characters before 1.6, and up to 1.2.5 it adds two of its own. */
     static final int LONGEST_LINE = 117;
 
