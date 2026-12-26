@@ -1,12 +1,18 @@
 {
   "title": "SugarPerms",
   "description": "A LuckPerms fork for legacy Minecraft servers, starting with Beta 1.7.3 on Babric. Manage groups, temporary permissions and command visibility with SugarTab.",
-  "categories": ["management", "utility"],
-  "additional_categories": ["library"],
+  "categories": [
+    "management",
+    "utility"
+  ],
+  "additional_categories": [
+    "library"
+  ],
   "client_side": "unsupported",
   "server_side": "required",
   "license_id": "MIT",
   "source_url": "https://github.com/castledking/SugarPerms",
   "issues_url": "https://github.com/castledking/SugarPerms/issues",
-  "wiki_url": "https://github.com/castledking/SugarPerms/blob/main/docs/compatibility.md"
+  "wiki_url": "https://github.com/castledking/SugarPerms/blob/main/docs/compatibility.md",
+  "discord_url": "https://discord.com/invite/pCKdCX6nYr"
 }
