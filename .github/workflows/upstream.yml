@@ -1,0 +1,75 @@
+name: Merge LuckPerms
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '27 10 * * 1'
+permissions: {}
+concurrency: upstream
+env:
+  BRANCH: upstream-merge
+  GH_TOKEN: ${{ github.token }}
+jobs:
+  # Only this job can write to the repository. It doesn't run anything that it merges.
+  merge:
+    if: github.repository == 'castledking/SugarPerms'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      new: ${{ steps.merge.outputs.new }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge
+        id: merge
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if ! result=$(./.github/merge-upstream.sh 2> problem.txt); then
+            cat problem.txt
+            { echo 'LuckPerms has changes that need a manual merge:'; echo '```'; tail -n 40 problem.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+          echo "$result" | tee -a "$GITHUB_STEP_SUMMARY"
+          [[ $result == merged* ]] || exit 0
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+          git push origin 'refs/tags/v*:refs/tags/v*'
+          echo "new=${result#merged }" >> "$GITHUB_OUTPUT"
+  test:
+    needs: merge
+    if: needs.merge.outputs.new
+    uses: ./.github/workflows/sugarperms.yml
+    permissions:
+      contents: read
+    with:
+      ref: upstream-merge
+  report:
+    needs: [merge, test]
+    if: always() && needs.merge.outputs.new
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Tell the maintainers
+        env:
+          GH_REPO: ${{ github.repository }}
+          NEW: ${{ needs.merge.outputs.new }}
+          RESULT: ${{ needs.test.result }}
+        run: |
+          here="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+          title='Merge the current LuckPerms'
+          {
+            echo "LuckPerms has $NEW new commits. The branch \`$BRANCH\` has them merged into main without conflicts."
+            echo
+            echo "Result of the tests: **$RESULT** ([log]($here/actions/runs/$GITHUB_RUN_ID))"
+            echo
+            echo "[Look at the changes and open a pull request]($here/compare/main...$BRANCH?expand=1). Use a merge commit, so that the history of LuckPerms stays complete."
+          } > body.md
+          issue=$(gh issue list --state open --search "in:title \"$title\"" --json number,title --jq "map(select(.title == \"$title\"))[0].number // empty")
+          if [[ -n $issue ]]; then
+            gh issue edit "$issue" --body-file body.md
+          else
+            gh issue create --title "$title" --body-file body.md
+          fi

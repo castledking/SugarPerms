@@ -20,6 +20,8 @@ Minecraft before 1.7 has its own client in `OldBots.java`. Packets of these vers
 
 `mods.py` takes the same options and `--mods <folder>`, where it keeps the mods that it downloads. It checks the permission APIs of Forge, Fabric and Legacy Fabric with the small mod in `probe/`, and the commands of real mods. Without a name of a check or a server it runs everything, which needs `forge-1.6.4`, `forge-1.7.10`, `forge-1.10.2`, `forge-1.12.2`, `lf-1.7.2`, `lf-1.7.10`, `lf-1.8.9`, `lf-1.10.2`, `lf-1.12.2`, `ornithe-1.3.2`, `ornithe-1.4.7`, `ornithe-1.5.2`, `ornithe-1.6.4`, `ornithe-1.7.10`, `ornithe2-1.8.9`, `ornithe2-1.12.2` and `quilt-1.12.2`.
 
+GitHub runs all of this for each push to `main` and once a week, if the owner of the repository accepted the [EULA](https://aka.ms/MinecraftEULA) and set the variable `MINECRAFT_EULA` to `true`. Without it, the job is skipped.
+
 `names.py` writes the table of names that the mod uses to find its way around the game.
 
 ## Trouble that isn't from SugarPerms

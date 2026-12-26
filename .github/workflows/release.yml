@@ -1,0 +1,30 @@
+name: Draft release
+# A tag such as sugarperms-5.5.114 makes a draft. Nobody sees it before a maintainer publishes it.
+on:
+  push:
+    tags: ['sugarperms-*']
+permissions:
+  contents: read
+jobs:
+  test:
+    uses: ./.github/workflows/sugarperms.yml
+    with:
+      ref: ${{ github.ref }}
+  draft:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: SugarPerms
+          path: jars
+      - run: ./.github/draft-release.sh "$GITHUB_REF_NAME" jars
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REAL_SERVERS: ${{ vars.MINECRAFT_EULA }}

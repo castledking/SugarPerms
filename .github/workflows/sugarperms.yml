@@ -5,8 +5,14 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: The branch to test
+        type: string
+        required: true
   schedule:
-    - cron: '27 10 * * 1'
+    - cron: '27 14 * * 4'
 permissions:
   contents: read
 jobs:
@@ -16,13 +22,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.ref }}
           fetch-depth: 0
           persist-credentials: false
-      - name: Test a merge of current upstream in the weekly checkout
-        if: github.event_name == 'schedule'
-        run: |
-          git fetch --no-tags https://github.com/LuckPerms/LuckPerms.git master
-          git -c user.name=SugarPerms -c user.email=ci@users.noreply.github.com merge --no-edit --no-ff FETCH_HEAD
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -31,8 +33,76 @@ jobs:
       - name: Check permissions and build separate distributions
         run: ./gradlew --configure-on-demand :common:test :standalone:test :legacy:test :babric:test sugarPermsDistribution
       - uses: actions/upload-artifact@v4
-        if: github.event_name != 'schedule'
         with:
-          name: SugarPerms-${{ github.sha }}
+          name: SugarPerms
           path: build/sugarperms/
           if-no-files-found: error
+
+  # Real servers, see legacy-mods/lab. They only start if the owner of the repository accepted
+  # https://aka.ms/MinecraftEULA and set the variable MINECRAFT_EULA to true.
+  old-loaders:
+    needs: verify
+    if: vars.MINECRAFT_EULA == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Forge
+            servers: forge-1.6.4 forge-1.7.2 forge-1.7.10 forge-1.8.9 forge-1.10.2 forge-1.12.2
+          - name: Ornithe
+            servers: ornithe-1.3.2 ornithe-1.4.7 ornithe-1.5.2 ornithe-1.6.4 ornithe-1.7.2 ornithe-1.7.10 ornithe-1.8.9 ornithe-1.10.2 ornithe-1.12.2
+          - name: Ornithe, second generation
+            servers: ornithe2-1.3.2 ornithe2-1.4.7 ornithe2-1.5.2 ornithe2-1.6.4 ornithe2-1.7.2 ornithe2-1.7.10 ornithe2-1.8.9 ornithe2-1.10.2 ornithe2-1.12.2
+          - name: Quilt
+            servers: quilt-1.3.2 quilt-1.4.7 quilt-1.5.2 quilt-1.6.4 quilt-1.7.2 quilt-1.7.10 quilt-1.8.9 quilt-1.10.2 quilt-1.12.2
+          - name: Legacy Fabric
+            servers: lf-1.3.2 lf-1.4.7 lf-1.5.2 lf-1.6.4 lf-1.7.2 lf-1.7.10 lf-1.8.9 lf-1.10.2 lf-1.12.2 lf2-1.8.9 lf2-1.10.2 lf2-1.12.2
+          - name: Java 25
+            java: 25
+            servers: lf-1.3.2 quilt-1.4.7 ornithe2-1.5.2 lf-1.6.4 ornithe-1.7.10 quilt-1.8.9 lf-1.12.2
+          - name: Mods
+            mods: true
+            servers: >-
+              forge-1.6.4 forge-1.7.10 forge-1.10.2 forge-1.12.2 lf-1.7.2 lf-1.7.10 lf-1.8.9 lf-1.10.2 lf-1.12.2
+              ornithe-1.3.2 ornithe-1.4.7 ornithe-1.5.2 ornithe-1.6.4 ornithe-1.7.10 ornithe2-1.8.9 ornithe2-1.12.2 quilt-1.12.2
+    name: ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            8
+            25
+      - uses: actions/download-artifact@v4
+        with:
+          name: SugarPerms
+          path: jars
+      - uses: actions/cache@v4
+        with:
+          path: |
+            servers
+            downloads
+          key: ${{ matrix.name }}-${{ hashFiles('legacy-mods/lab/servers.py', 'legacy-mods/lab/mods.py', '.github/workflows/sugarperms.yml') }}
+      - name: Install the servers
+        run: |
+          echo eula=true > eula.txt
+          npm install --no-audit --no-fund --ignore-scripts --prefix lab-node minecraft-protocol@1.68.0
+          [[ -d servers ]] || python3 legacy-mods/lab/servers.py --java "$JAVA_HOME_8_X64/bin/java" servers ${{ matrix.servers }}
+      - name: Test on real servers
+        env:
+          SERVER_JAVA: ${{ matrix.java || 8 }}
+        run: |
+          home=JAVA_HOME_${SERVER_JAVA}_X64
+          options=(--mod "$(ls jars/SugarPerms-Legacy-Mods-*.jar)" --servers servers --eula eula.txt --node-modules lab-node/node_modules
+            --java "${!home}/bin/java" --work "$RUNNER_TEMP" --jobs 2)
+          if [[ '${{ matrix.mods }}' == true ]]; then
+            python3 legacy-mods/lab/mods.py "${options[@]}" --mods downloads
+          else
+            python3 legacy-mods/lab/run.py "${options[@]}" ${{ matrix.servers }}
+          fi

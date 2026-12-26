@@ -86,4 +86,7 @@ Use JDK 25 and a full checkout including the upstream v5.5 tag.
 ./gradlew --configure-on-demand :common:test :standalone:test :legacy:test :babric:test sugarPermsDistribution
 ```
 
-Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request. A weekly run merges upstream master into an ephemeral checkout and tests the result. Maintainers decide when to promote a tested merge to main. Real-server labs for [Babric](babric/lab/README.md), [Beta Bukkit](bukkit-beta/lab/README.md) and [old mod loaders](legacy-mods/lab/README.md) cover testing beyond compilation.
+Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request, and starts [servers with old mod loaders](legacy-mods/lab/README.md) with the result. The labs for [Babric](babric/lab/README.md) and [Beta Bukkit](bukkit-beta/lab/README.md) need jars that can't be downloaded, so they run by hand.
+
+* **LuckPerms updates**: every Monday, [a workflow](.github/workflows/upstream.yml) merges the current LuckPerms into the branch `upstream-merge`, tests it and opens an issue with the result. A maintainer decides when it goes to `main`. If files conflict, the workflow fails and names them. `.github/merge-upstream.sh` does the same merge locally.
+* **Releases**: a tag with the version of the commit, such as `sugarperms-5.5.114`, tests and builds that commit and makes a draft release with checksums. A maintainer publishes it.
