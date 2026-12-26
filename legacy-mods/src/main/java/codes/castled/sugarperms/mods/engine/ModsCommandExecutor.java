@@ -39,6 +39,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 public class ModsCommandExecutor extends CommandManager implements Game.Body {
+    private static final String NAME = "luckperms";
     private static final List<String> ALIASES = ImmutableList.of("lp", "perm", "perms", "permission", "permissions");
     private static final int REMOTE_SECONDS = 5;
 
@@ -51,7 +52,11 @@ public class ModsCommandExecutor extends CommandManager implements Game.Body {
     }
 
     void register() {
-        this.command = this.plugin.getBootstrap().getGame().register("luckperms", ALIASES, this);
+        this.command = this.plugin.getBootstrap().getGame().register(NAME, ALIASES, this);
+    }
+
+    boolean hasName(String name) {
+        return name.equals(NAME) || ALIASES.contains(name);
     }
 
     /** If this is the /luckperms command itself, which checks more than one permission. */

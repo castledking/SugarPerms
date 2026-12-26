@@ -85,6 +85,7 @@ class LegacyTest {
         assertEquals("\u00a7bLP \u00a7f\u00bb ok", BetaText.line("\u00a7bL\u00a7lP \u00a7r\u00bb ok"));
         assertEquals("a -> b - 'c'...", BetaText.line("a \u2192 b \u2022 `c`\u2026"));
         assertEquals("", BetaText.line("\u23f5\u00a7"));
+        assertEquals("\u00a7b\u0416 \u00a7f\u2022", BetaText.colours("\u00a7b\u00a7l\u0416 \u00a7r\u2022"));
     }
 
     @Test

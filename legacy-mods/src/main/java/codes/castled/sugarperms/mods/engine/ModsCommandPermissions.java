@@ -25,10 +25,13 @@
 
 package codes.castled.sugarperms.mods.engine;
 
+import codes.castled.sugarperms.ClaimPermissions;
 import codes.castled.sugarperms.CommandPolicy;
+import codes.castled.sugarperms.mods.EarlyCommand;
 import codes.castled.sugarperms.mods.Game;
 import codes.castled.sugarperms.mods.Hooks;
 import me.lucko.luckperms.common.config.ConfigKeys;
+import me.lucko.luckperms.common.locale.Message;
 import net.luckperms.api.util.Tristate;
 
 import java.io.IOException;
@@ -92,7 +95,23 @@ public final class ModsCommandPermissions {
             return null; // the console, a command block or a mod
         }
         String permission = permission(command);
-        return permission == null ? null : answer(player.check(permission));
+        Boolean answer = permission == null ? null : answer(player.check(permission));
+        EarlyCommand original = answer == null && command instanceof EarlyCommand ? ((EarlyCommand) command).original() : null;
+        return original == null ? answer : canUse(original, source); // a mod must not get around a denial by replacing the command
+    }
+
+    /** GriefPrevention3D still decides who owns a claim and what staff can do. This only takes commands away. */
+    boolean forbidsClaim(Object entity, String[] args) {
+        ModsPlayer player = this.plugin.getBootstrap().getPlayer(entity);
+        try {
+            if (player == null || player.check(ClaimPermissions.of(this.game.loader(), args)) != Tristate.FALSE) {
+                return false;
+            }
+        } catch (ReflectiveOperationException e) {
+            this.plugin.getLogger().severe("This version of GriefPrevention3D is unsupported, so nobody can use its commands", e);
+        }
+        Message.COMMAND_NO_PERMISSION.send(this.plugin.getSenderFactory().wrap(entity));
+        return true;
     }
 
     static Boolean answer(Tristate value) {
@@ -120,7 +139,10 @@ public final class ModsCommandPermissions {
     }
 
     private static String owner(Object command) {
-        if (command.getClass().getName().startsWith("net.minecraft.")) {
+        if (command instanceof EarlyCommand && ((EarlyCommand) command).mod() != null) {
+            return ((EarlyCommand) command).mod();
+        }
+        if (command instanceof EarlyCommand || command.getClass().getName().startsWith("net.minecraft.")) {
             return "minecraft";
         }
         String mod = Hooks.mods().owner(command);

@@ -24,7 +24,7 @@ class Process:
             self.log.put(None)
         threading.Thread(target=read, daemon=True).start()
 
-    def wait(self, expected, timeout=10):
+    def wait(self, *expected, timeout=10):
         end = time.monotonic() + timeout
         while True:
             try:
@@ -32,8 +32,8 @@ class Process:
             except queue.Empty:
                 raise AssertionError(expected)
             if line is None:
-                raise RuntimeError("Exited awaiting " + expected)
-            if expected in line:
+                raise RuntimeError(f"Exited awaiting {expected}")
+            if any(text in line for text in expected):
                 return line
 
     def labels(self):
@@ -44,24 +44,24 @@ class Process:
                 return labels
             labels.update(line.split())
 
-    def send(self, command, expected=None):
+    def send(self, command, *expected):
         print(">", command)
         self.p.stdin.write(command + "\n")
         self.p.stdin.flush()
-        if expected is not None:
-            self.wait(expected)
+        if expected:
+            self.wait(*expected)
 
 
 def test(restart):
     server = Process("server", "-cp", server_cp, "net.fabricmc.loader.impl.launch.knot.KnotServer", "nogui")
     players = []
     try:
-        server.wait("Done (", 90)
+        server.wait("Done (", timeout=90)
         for name in ("Maple", "Birch"):
             player = Process(name, "-cp", client_cp, "Player", port, name)
             players.append(player)
-            player.wait("SPAWN", 30)
-            server.wait("[SugarPerms] Loaded", 15)
+            player.wait("SPAWN", timeout=30)
+            server.wait("[SugarPerms] Loaded", timeout=15)
         a, b = players
         if "--gp3d" in sys.argv:
             if not restart:
@@ -70,7 +70,7 @@ def test(restart):
                 server.send("lp user Maple permission set griefprevention.claimslist false", "Set griefprevention.claimslist to false")
             a.send("/claimslist", "You lack permission")
             a.send("/listclaims", "You lack permission")
-            b.send("/claimslist", "Remaining claim blocks")
+            b.send("/claimslist", "Remaining claim blocks", "blocks from play")
             return
         deny = "CHAT Unknown command"
         b.send("/whoami", "CHAT Birch")

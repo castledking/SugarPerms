@@ -46,7 +46,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * <p>Uses reflection, so the same jar works with every version and loader. Members are found by
  * their types where that is unambiguous, and by {@link Names} otherwise.</p>
  */
-public final class Game {
+public class Game {
     private static final int MAX_WRAPPERS = 8;
     private static final int LONGEST_REASON = 256;
 
@@ -62,11 +62,11 @@ public final class Game {
 
     private final Object server;
     private final ClassLoader loader;
-    private final Class<?> source;
+    final Class<?> source;
     private final Class<?> command;
     private final Class<?> commands;
-    private final Class<?> player;
-    private final Class<?> players;
+    final Class<?> player;
+    final Class<?> players;
     private final Class<?> rcon;
 
     private final Method canUse;
@@ -98,27 +98,31 @@ public final class Game {
         this.server = server;
         this.loader = server.getClass().getClassLoader();
         this.source = type(names, "source");
-        this.command = type(names, "command");
-        this.commands = type(names, "commands");
+        boolean early = names.isEarly();
+        this.command = early ? null : type(names, "command");
+        this.commands = early ? null : type(names, "commands");
         this.player = type(names, "player");
         this.players = type(names, "players");
-        this.rcon = type(names, "rcon");
+        this.rcon = early && !exists(names, "rcon") ? null : type(names, "rcon"); // since 1.0
         Class<?> login = type(names, "login");
         // Before 1.7, players only have a name.
         Field loginName = anyField(names, login, "login.name");
         Class<?> profile = loginName != null ? null : Class.forName("com.mojang.authlib.GameProfile", false, this.loader);
 
-        this.canUse = named(this.command, names.all("command.canUse"));
-        this.commandName = find(this.command, String.class, false);
+        this.canUse = early ? null : named(this.command, names.all("command.canUse"));
+        this.commandName = early ? null : find(this.command, String.class, false);
         this.sourceName = find(this.source, String.class, false);
         Class<?> text = loginName != null && !exists(names, "text") ? null : type(names, "text");
         this.chat = text == null ? Chat.SHORT : loginName != null ? Chat.LONG : Chat.COMPONENTS;
+        if (this.chat != Chat.COMPONENTS) {
+            Log.adjust();
+        }
         this.sendText = find(this.source, void.class, false, text == null ? String.class : text);
         this.readText = text == null ? null : this.chat == Chat.LONG ? named(text, names.all("text.literal"))
                 : find(type(names, "serializer"), text, true, String.class);
-        this.run = either(this.commands, new Class<?>[]{int.class, void.class}, this.source, String.class);
-        this.register = find(this.commands, this.command, false, this.command);
-        this.registered = find(this.commands, Map.class, false);
+        this.run = early ? null : either(this.commands, new Class<?>[]{int.class, void.class}, this.source, String.class);
+        this.register = early ? null : find(this.commands, this.command, false, this.command);
+        this.registered = early ? null : find(this.commands, Map.class, false);
         this.refuse = named(login, names.all("login.disconnect"));
         this.addOp = named(this.players, names.all("players.op"));
         this.removeOp = named(this.players, names.all("players.deop"));
@@ -158,7 +162,7 @@ public final class Game {
         return this.server;
     }
 
-    private Object part(Class<?> type) {
+    Object part(Class<?> type) {
         for (Class<?> owner = this.server.getClass(); owner != null; owner = owner.getSuperclass()) {
             for (Field field : owner.getDeclaredFields()) {
                 if (!field.getType().isPrimitive() && !Modifier.isStatic(field.getModifiers())) {
@@ -261,7 +265,7 @@ public final class Game {
     // everything that can send a command
 
     public boolean isConsole(Object source) {
-        return source == this.server || this.rcon.isInstance(source);
+        return source == this.server || this.rcon != null && this.rcon.isInstance(source);
     }
 
     /**
@@ -388,7 +392,7 @@ public final class Game {
 
     // reflection
 
-    private Class<?> type(Names names, String key) throws ClassNotFoundException {
+    Class<?> type(Names names, String key) throws ClassNotFoundException {
         ClassNotFoundException missing = null;
         for (String name : names.all(key)) {
             try {
@@ -400,7 +404,10 @@ public final class Game {
         throw missing;
     }
 
-    private boolean exists(Names names, String key) {
+    boolean exists(Names names, String key) {
+        if (names.any(key).length == 0) {
+            return false;
+        }
         try {
             return type(names, key) != null;
         } catch (ClassNotFoundException e) {
@@ -409,7 +416,7 @@ public final class Game {
     }
 
     /** @return null if this version doesn't have it */
-    private static Field anyField(Names names, Class<?> owner, String key) {
+    static Field anyField(Names names, Class<?> owner, String key) {
         for (String name : names.any(key)) {
             try {
                 return accessible(owner.getDeclaredField(name));
@@ -432,7 +439,7 @@ public final class Game {
         throw missing;
     }
 
-    private static Method named(Class<?> owner, String... names) throws NoSuchMethodException {
+    static Method named(Class<?> owner, String... names) throws NoSuchMethodException {
         for (String name : names) {
             for (Method method : owner.getDeclaredMethods()) {
                 if (method.getName().equals(name)) {
@@ -444,7 +451,7 @@ public final class Game {
     }
 
     /** Java lists methods in a different order on each start. If two fit, it still has to be the same one every time. */
-    private static Method find(Class<?> owner, Class<?> returns, boolean isStatic, Class<?>... parameters) throws NoSuchMethodException {
+    static Method find(Class<?> owner, Class<?> returns, boolean isStatic, Class<?>... parameters) throws NoSuchMethodException {
         for (Class<?> type = owner; type != null; type = type.getSuperclass()) {
             Method found = null;
             for (Method method : type.getDeclaredMethods()) {
@@ -461,7 +468,7 @@ public final class Game {
         throw new NoSuchMethodException(owner.getName() + " has no method from " + Arrays.toString(parameters) + " to " + returns.getName());
     }
 
-    private static Field field(Class<?> owner, Class<?> type) throws NoSuchFieldException {
+    static Field field(Class<?> owner, Class<?> type) throws NoSuchFieldException {
         for (Field field : owner.getDeclaredFields()) {
             if (field.getType() == type) {
                 return accessible(field);
@@ -506,7 +513,7 @@ public final class Game {
         return member;
     }
 
-    private static Object get(Field field, Object owner) {
+    static Object get(Field field, Object owner) {
         try {
             return field.get(owner);
         } catch (IllegalAccessException e) {
@@ -514,7 +521,15 @@ public final class Game {
         }
     }
 
-    private static Object call(Method method, Object owner, Object... args) {
+    static void set(Field field, Object owner, Object value) {
+        try {
+            field.set(owner, value);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Object call(Method method, Object owner, Object... args) {
         try {
             return method.invoke(owner, args);
         } catch (InvocationTargetException e) {

@@ -26,48 +26,18 @@
 package codes.castled.sugarperms;
 
 import me.lucko.fabric.api.permissions.v0.Permissions;
-import java.util.Locale;
 
 public final class Claims {
     // Resolve the canonical operation after GP3D has parsed aliases. Its ownership
     // and staff checks still run even when the permission provider returns true.
     public static boolean allowed(Object player, String[] args) {
         try {
-            var commands = Class.forName("com.griefprevention.legacy.LegacyCommands");
-            String node = (String) commands.getMethod("staffPermission", String[].class).invoke(null, (Object) args);
-            if (node == null) node = ordinary(args);
-            if (Permissions.check(player, "griefprevention." + node, true)) return true;
+            String node = ClaimPermissions.of(Claims.class.getClassLoader(), args);
+            if (Permissions.check(player, node, true)) return true;
             player.getClass().getMethod("method_490", String.class).invoke(player, "You lack permission for this command.");
         } catch (ReflectiveOperationException ex) {
             System.err.println("[SugarPerms] Unsupported GP3D operation: " + ex);
         }
         return false;
-    }
-
-    static String ordinary(String[] args) {
-        if (args.length == 0) return "claims";
-        return switch (args[0].toLowerCase(Locale.ROOT)) {
-            case "claim", "3d" -> "createclaims";
-            case "basicmode" -> "basicclaims";
-            case "shape" -> "shapedclaims";
-            case "sub" -> args.length == 3 ? "3dsubdivideclaims" : "subdivideclaims";
-            case "subshape" -> "shapedsubdivideclaims";
-            case "trust" -> args.length != 3 ? "trust" : switch (args[2].toLowerCase(Locale.ROOT)) {
-                case "access" -> "accesstrust";
-                case "container" -> "containertrust";
-                case "manage" -> "managetrust";
-                default -> "trust";
-            };
-            case "untrust" -> "untrust";
-            case "trustlist" -> "trustlist";
-            case "list" -> "claimslist";
-            case "kit" -> "claimkit";
-            case "delete" -> "abandonclaim";
-            case "restrict" -> "restrictsubclaim";
-            case "pvp" -> "claimpvp";
-            case "resize", "expand", "extend" -> "extendclaim";
-            case "merge" -> "mergeclaims";
-            default -> "claims";
-        };
     }
 }

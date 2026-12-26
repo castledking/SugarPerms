@@ -35,6 +35,7 @@ import java.io.PrintStream;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.net.InetAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.security.KeyFactory;
@@ -42,6 +43,7 @@ import java.security.SecureRandom;
 import java.security.spec.X509EncodedKeySpec;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.jar.JarFile;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -50,7 +52,7 @@ import javax.crypto.spec.IvParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
 /**
- * Players for run.py, for Minecraft 1.3 to 1.6.4. Does the same as bots.js.
+ * Players for run.py, for Minecraft Beta 1.7.3 to 1.6.4. Does the same as bots.js.
  * java -cp server.jar OldBots.java server.jar port protocol [forge]
  *
  * Packets of these versions don't say how long they are. Mojang's server has the code to read all of
@@ -60,21 +62,26 @@ public class OldBots {
     private static final Map<String, OldBots> PLAYERS = new ConcurrentHashMap<>();
     private static final Object READING = new Object(); // the game keeps buffers in static fields
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final AtomicInteger CONNECTIONS = new AtomicInteger();
     private static Method read;
     private static int port, protocol;
     private static boolean forge;
+    private static boolean early; // up to 1.2.5
 
     private final String name;
     private final Socket socket;
     private final Wire in;
     private DataOutputStream out;
     private double[] at;
+    private int falling; // so many more steps
+    private volatile boolean placed;
     private boolean ended;
 
     public static void main(String[] args) throws Exception {
         port = Integer.parseInt(args[1]);
         protocol = Integer.parseInt(args[2]);
         forge = args.length > 3;
+        early = protocol < 39;
         read = findReader(new File(args[0]));
         byte[] buffer = new byte[8192];
         StringBuilder text = new StringBuilder();
@@ -116,7 +123,10 @@ public class OldBots {
 
     private OldBots(String name) throws Exception {
         this.name = name;
-        this.socket = new Socket("127.0.0.1", port);
+        // Beta 1.8 to 1.1 make each address wait for five seconds between two connections, so everyone has their own
+        int number = CONNECTIONS.incrementAndGet();
+        this.socket = new Socket(InetAddress.getByName("127.0.0.1"), port,
+                InetAddress.getByAddress(new byte[]{127, (byte) (ProcessHandle.current().pid() % 250 + 1), (byte) (number / 250), (byte) (number % 250 + 1)}), 0);
         this.socket.setTcpNoDelay(true);
         this.in = new Wire(this.socket.getInputStream());
         this.out = new DataOutputStream(this.socket.getOutputStream());
@@ -125,6 +135,10 @@ public class OldBots {
 
     private void play() throws Exception {
         send(0x02, data -> {
+            if (early) {
+                string(data, protocol < 28 ? this.name : this.name + ";127.0.0.1:" + port);
+                return;
+            }
             data.writeByte(protocol);
             string(data, this.name);
             string(data, "127.0.0.1");
@@ -135,6 +149,12 @@ public class OldBots {
             while (!this.ended) {
                 try {
                     Thread.sleep(20);
+                    synchronized (this) {
+                        if (this.falling > 0) {
+                            this.falling--;
+                            this.at[1] -= 0.1;
+                        }
+                    }
                     stand();
                 } catch (Exception e) {
                     return;
@@ -182,8 +202,17 @@ public class OldBots {
     private void receive(int id, DataInputStream data) throws Exception {
         switch (id) {
             case 0x00:
-                int number = data.readInt();
-                send(0x00, reply -> reply.writeInt(number));
+                if (protocol > 14) {
+                    int number = data.readInt();
+                    send(0x00, reply -> reply.writeInt(number));
+                }
+                break;
+            case 0x02:
+                send(0x01, login -> {
+                    login.writeInt(protocol);
+                    string(login, this.name);
+                    world(login, true);
+                });
                 break;
             case 0xFD:
                 string(data);
@@ -204,12 +233,22 @@ public class OldBots {
             case 0x01:
                 data.readInt();
                 string(data);
+                if (early) {
+                    data.skipBytes(protocol < 28 ? 8 : 0);
+                    if (protocol >= 23) {
+                        string(data);
+                    }
+                    int first = protocol > 14 ? data.readInt() : 0;
+                    say("login", "" + (protocol < 28 ? data.readByte() : data.readInt()));
+                    say("mode", "" + first);
+                    break;
+                }
                 int mode = data.readByte();
                 say("login", "" + (forge ? data.readInt() : data.readByte()));
                 say("mode", "" + (mode & 7));
                 break;
             case 0x09:
-                say("world", "" + data.readInt());
+                say("world", "" + (protocol < 28 ? data.readByte() : data.readInt()));
                 break;
             case 0x46:
                 if (data.readByte() == 3) {
@@ -219,14 +258,40 @@ public class OldBots {
             case 0x08:
                 if ((protocol >= 73 ? data.readFloat() : data.readShort()) <= 0) {
                     say("died", "");
-                    send(0xCD, reply -> reply.writeByte(1));
+                    if (early) {
+                        send(0x09, reply -> world(reply, false));
+                    } else {
+                        send(0xCD, reply -> reply.writeByte(1));
+                    }
+                }
+                break;
+            case 0x35:
+                if (this.placed) {
+                    int blockX = data.readInt(), blockY = data.readUnsignedByte(), blockZ = data.readInt();
+                    if (data.readUnsignedByte() == 90) { // it replaces tall grass, which players can float on here
+                        this.at = new double[]{blockX + 0.5, blockY, blockZ + 0.5};
+                        this.placed = false;
+                    }
+                }
+                break;
+            case 0x67:
+                if (early && data.readByte() == 0) {
+                    say("slot", data.readShort() + " " + data.readShort());
                 }
                 break;
             case 0x0D:
                 double x = data.readDouble();
                 data.readDouble(); // where the eyes are
                 double y = data.readDouble(), z = data.readDouble();
-                this.at = new double[]{x, y, z};
+                synchronized (this) {
+                    // Early versions let players appear in the air. They can't pick up anything there.
+                    // When they fall into the ground, they are sent back to where they were before.
+                    this.falling = early && this.falling == 0 ? 27 : 0;
+                    this.at = new double[]{x, y, z};
+                    if (early) {
+                        stand(); // exactly there once, or the server ignores everything from now on
+                    }
+                }
                 say("position", (int) Math.floor(x) + " " + (int) Math.floor(y + 0.01) + " " + (int) Math.floor(z));
                 break;
             case 0x03:
@@ -248,6 +313,28 @@ public class OldBots {
                 end(string(data));
                 break;
             default:
+        }
+    }
+
+    /** What a client of these versions says about the world when it logs in or respawns. The server doesn't look at it. */
+    private static void world(DataOutputStream data, boolean login) throws IOException {
+        byte[] rest = new byte[login ? 3 : 4]; // difficulty, height and players, or difficulty, mode and height
+        if (login) {
+            data.write(new byte[protocol < 28 ? 8 : 0]); // seed
+            if (protocol >= 23) {
+                string(data, "default");
+            }
+            data.write(new byte[protocol > 14 ? 4 : 0]); // mode
+        }
+        data.write(new byte[protocol < 28 ? 1 : 4]); // dimension
+        if (protocol > 14) {
+            data.write(rest);
+        }
+        if (!login && protocol > 14) {
+            data.write(new byte[protocol < 28 ? 8 : 0]);
+            if (protocol >= 23) {
+                string(data, "default");
+            }
         }
     }
 
@@ -277,32 +364,39 @@ public class OldBots {
     private void stand() throws IOException {
         double[] at = this.at;
         if (at != null) {
-            send(0x0B, data -> {
+            send(early ? 0x0D : 0x0B, data -> {
                 data.writeDouble(at[0]);
                 data.writeDouble(at[1]);
                 data.writeDouble(at[1] + 1.62);
                 data.writeDouble(at[2]);
+                if (early) { // looks down, so that /give drops things there
+                    data.writeFloat(0);
+                    data.writeFloat(90);
+                }
                 data.writeBoolean(true);
             });
         }
     }
 
-    /** In creative mode, any block can be put into the hand. */
+    /** In creative mode, any block can be put into the hand. Early versions have to /give it. */
     private void placePortal() throws Exception {
         int x = (int) Math.floor(this.at[0]), y = (int) Math.floor(this.at[1] + 0.01), z = (int) Math.floor(this.at[2]);
+        this.placed = early;
         stand(); // after a teleport, the server ignores everything else until then
         send(0x10, data -> data.writeShort(0));
-        send(0x6B, data -> {
-            data.writeShort(36);
-            portal(data);
-        });
+        if (!early) {
+            send(0x6B, data -> {
+                data.writeShort(36);
+                portal(data);
+            });
+        }
         send(0x0F, data -> {
             data.writeInt(x);
             data.writeByte(y - 1);
             data.writeInt(z);
             data.writeByte(1);
             portal(data);
-            data.write(new byte[3]);
+            data.write(new byte[early ? 0 : 3]);
         });
     }
 
@@ -310,7 +404,9 @@ public class OldBots {
         data.writeShort(90);
         data.writeByte(1);
         data.writeShort(0);
-        data.writeShort(-1);
+        if (!early) {
+            data.writeShort(-1);
+        }
     }
 
     private interface Body {
@@ -392,13 +488,20 @@ public class OldBots {
 
     /** The static method of a class that reads any packet and returns that same class. */
     private static Method findReader(File jar) throws IOException {
+        Method reader = null;
         try (JarFile file = new JarFile(jar)) {
             for (String entry : file.stream().map(e -> e.getName()).filter(e -> e.endsWith(".class") && !e.contains("/") || e.startsWith("net/minecraft")).toArray(String[]::new)) {
                 if (!entry.endsWith(".class")) {
                     continue;
                 }
                 try {
-                    Class<?> type = Class.forName(entry.substring(0, entry.length() - 6).replace('/', '.'), false, OldBots.class.getClassLoader().getParent());
+                    byte[] content = file.getInputStream(file.getJarEntry(entry)).readAllBytes();
+                    // the blocks have to be there before the items, or 1.0 to 1.2.5 can't read a packet with an item
+                    boolean blocks = early && new String(content, StandardCharsets.ISO_8859_1).contains("\7bedrock");
+                    Class<?> type = Class.forName(entry.substring(0, entry.length() - 6).replace('/', '.'), blocks, OldBots.class.getClassLoader().getParent());
+                    if (reader != null) {
+                        continue;
+                    }
                     for (Method method : type.getDeclaredMethods()) {
                         boolean input = false, flag = false;
                         for (Class<?> parameter : method.getParameterTypes()) {
@@ -407,7 +510,7 @@ public class OldBots {
                         }
                         if (input && flag && method.getReturnType() == type && Modifier.isStatic(method.getModifiers())) {
                             method.setAccessible(true);
-                            return method;
+                            reader = method;
                         }
                     }
                 } catch (ClassNotFoundException | LinkageError e) {
@@ -415,7 +518,10 @@ public class OldBots {
                 }
             }
         }
-        throw new IOException("This server has no packets");
+        if (reader == null) {
+            throw new IOException("This server has no packets");
+        }
+        return reader;
     }
 
     private static void string(DataOutputStream data, String text) throws IOException {

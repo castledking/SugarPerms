@@ -72,7 +72,7 @@ class Process:
             return self.wait(expected, never=never)
 
     def denied(self, line):
-        self.send(line, DENY.pattern, never="LAB ran|LAB now|blocks left")
+        self.send(line, DENY.pattern, never="LAB ran|LAB now|blocks left|blocks from play")
 
     def permission(self, node, has, is_set=None):
         """Ask the lab plugin until the answer is right, because changes apply in the background."""
@@ -255,12 +255,12 @@ class Lab:
         self.step("permissions attached by other plugins")
 
         if self.options.gp3d:
-            b.send("/claimslist", "blocks left")
+            b.send("/claimslist", "blocks left|blocks from play")
             self.lp("user Maple permission set griefprevention.claimslist false", "Set griefprevention.claimslist to false")
             a.permission("griefprevention.claimslist", False, True)
             a.denied("/claimslist")
             a.denied("/listclaims")
-            b.send("/claimslist", "blocks left")
+            b.send("/claimslist", "blocks left|blocks from play")
             self.step("GriefPrevention3D follows its nodes")
 
         self.server.send("op Maple", OP)

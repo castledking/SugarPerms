@@ -27,12 +27,14 @@ package codes.castled.sugarperms.mods.mixin;
 
 import org.spongepowered.asm.mixin.Mixin;
 
-/** Patched by {@link codes.castled.sugarperms.mods.fabric.MixinPlugin}. One line each: server, login, players, commands. */
+/** Patched by {@link codes.castled.sugarperms.mods.fabric.MixinPlugin}. One line each: server, login, players, commands, and the last two for Minecraft up to 1.2.5. */
 @Mixin(targets = {
         "net.minecraft.server.MinecraftServer",
         "net.minecraft.unmapped.C_58873528", "net.minecraft.unmapped.C_8983523", "net.minecraft.class_2112", "net.minecraft.class_801", "net.minecraft.class_3248",
         "net.minecraft.unmapped.C_29639016", "net.minecraft.unmapped.C_9992501", "net.minecraft.class_743", "net.minecraft.class_3324",
-        "net.minecraft.unmapped.C_54345382", "net.minecraft.unmapped.C_6466407", "net.minecraft.class_981", "net.minecraft.class_0_1608"
+        "net.minecraft.unmapped.C_54345382", "net.minecraft.unmapped.C_6466407", "net.minecraft.class_981", "net.minecraft.class_0_1608",
+        "net.minecraft.unmapped.C_79915627", "net.minecraft.unmapped.C_0908689",
+        "net.minecraft.unmapped.C_99660737", "net.minecraft.unmapped.C_1567607"
 }, remap = false)
 abstract class OpenedClasses {
 }

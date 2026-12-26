@@ -55,15 +55,7 @@ public final class Log {
     public static synchronized Logger java() {
         if (logger == null) {
             Logger created = Logger.getLogger(NAME);
-            boolean newer = java.util.logging.LogManager.getLogManager().getLogger("Minecraft-Server") != null;
-            Logger game = Logger.getLogger(newer ? "Minecraft-Server" : "Minecraft");
-            if (game.getHandlers().length == 0) {
-                // Up to 1.4.7 the game only sets up its log later. Until then, these print everything.
-                for (Handler handler : Logger.getLogger("").getHandlers()) {
-                    handler.setFormatter(new LikeTheGame());
-                }
-            }
-            created.setParent(game);
+            created.setParent(ofTheGame());
             if (!FORGE) {
                 created.setFilter(line -> {
                     line.setMessage("[" + NAME + "] " + line.getMessage());
@@ -73,6 +65,20 @@ public final class Log {
             logger = created;
         }
         return logger;
+    }
+
+    private static Logger ofTheGame() {
+        boolean newer = java.util.logging.LogManager.getLogManager().getLogger("Minecraft-Server") != null;
+        return Logger.getLogger(newer ? "Minecraft-Server" : "Minecraft");
+    }
+
+    /** Up to 1.4.7 the game only sets up its log after this mod started. Until then, something else prints its lines. */
+    static void adjust() {
+        if (ofTheGame().getHandlers().length == 0) {
+            for (Handler handler : Logger.getLogger("").getHandlers()) {
+                handler.setFormatter(new LikeTheGame());
+            }
+        }
     }
 
     private static final class LikeTheGame extends Formatter {

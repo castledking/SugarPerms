@@ -15,6 +15,8 @@ FORGE = {"1.6.4": "1.6.4-9.11.1.1345", "1.7.2": "1.7.2-10.12.2.1161-mc172", "1.7
 FABRIC_LOADER = "0.20.1"
 ORNITHE_INSTALLER = "https://maven.ornithemc.net/releases/net/ornithemc/ornithe-installer/0.16.0/ornithe-installer-0.16.0.jar"
 ORNITHE = {"ornithe": ("fabric", "--intermediary-generation=1"), "ornithe2": ("fabric",), "quilt": ("quilt",)}
+ORNITHE_META = "https://meta.ornithemc.net/v3/versions/"
+QUILT_LOADER = "0.30.2"
 
 
 def get(address, file=None):
@@ -38,6 +40,24 @@ def forge(java, downloads, folder, version):
 
 def ornithe(java, installer, folder, version, loader, *options):
     subprocess.run([java, "-jar", installer, "install", "server", version, loader, *options, f"--install-dir={folder.resolve()}", "--download-server"], check=True, capture_output=True, timeout=300)
+
+
+def is_early(version):
+    """The client and the server have different names in each version up to 1.2.5."""
+    return version.startswith("b") or int(version.split(".")[1]) < 3
+
+
+def ornithe_profile(folder, version, loader):
+    """The first generation for early versions. The installer forgets its names, and Quilt can't read those of the second one."""
+    number = QUILT_LOADER if loader == "quilt" else FABRIC_LOADER
+    profile = get(f"{ORNITHE_META}gen1/{loader}-loader/{version}/{number}/server/json")
+    paths = []
+    for library in profile["libraries"]:
+        group, artifact, number = library["name"].split(":")[:3]
+        path = f"{group.replace('.', '/')}/{artifact}/{number}/{artifact}-{number}.jar"
+        get(library["url"].rstrip("/") + "/" + path, folder / "libraries" / path)
+        paths.append("libraries/" + path)
+    (folder / "launch.json").write_text(json.dumps({"cp": paths, "main": profile["mainClass"]}))
 
 
 def legacy_fabric(downloads, folder, version, second):
@@ -81,7 +101,9 @@ def main():
         elif kind in ("lf", "lf2"):
             legacy_fabric(downloads, folder, version, kind == "lf2")
         else:
-            ornithe(options.java, installer, folder, version, *ORNITHE[kind])
+            ornithe(options.java, installer, folder, version, *ORNITHE[kind])  # also gets the server itself
+            if is_early(version) and kind != "ornithe2":
+                ornithe_profile(folder, version, ORNITHE[kind][0])
         return name
 
     with ThreadPoolExecutor(5) as pool:

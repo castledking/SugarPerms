@@ -1,8 +1,8 @@
 # Lab for old mod loaders
 
-Real servers for Forge, Legacy Fabric, Ornithe and Quilt, Minecraft 1.3.2 to 1.12.2, with real protocol clients. Each server runs in its own disposable folder on a loopback port and needs about 1 GB of memory. Use a disposable host.
+Real servers for Forge, Legacy Fabric, Ornithe and Quilt, Minecraft Beta 1.7.3 to 1.12.2, with real protocol clients. Each server runs in its own disposable folder on a loopback port and needs about 1 GB of memory. Use a disposable host.
 
-You need Python 3.10, Node.js with `minecraft-protocol`, a Java 8 JDK, Java 17 or newer as `java`, the built jar and an `eula.txt` that you have accepted.
+You need Python 3.10, Node.js with `minecraft-protocol`, a Java 8 JDK, a JDK for Java 21 or newer as `java`, the built jar and an `eula.txt` that you have accepted.
 
 ```sh
 ./gradlew --configure-on-demand :legacy-mods:loader:shadowJar
@@ -16,9 +16,11 @@ python3 legacy-mods/lab/run.py $OPTIONS forge-1.12.2 ornithe2-1.8.9 lf-1.7.10
 
 `run.py` checks SugarPerms by itself, in about a minute per server: grants and denials, fallbacks, operators, `/execute`, aliases, groups, wildcards, tab completion and `/help`, temporary permissions, contexts through a real portal, a respawn, `/lp` for players and over RCON, the same account joining twice, twelve players at once, a restart, and that nobody can join without permissions.
 
+`early.py` has the checks for Beta 1.7.3 to 1.2.5, where players see little of what a command does and most of it is read from the log. `run.py` uses it for servers such as `ornithe2-b1.7.3`. For these versions, `servers.py` puts the first generation of names together from Ornithe's profile, as the installer leaves it out.
+
 Minecraft before 1.7 has its own client in `OldBots.java`. Packets of these versions don't say how long they are, so it lets the code in the server's jar read them.
 
-`mods.py` takes the same options and `--mods <folder>`, where it keeps the mods that it downloads. It checks the permission APIs of Forge, Fabric and Legacy Fabric with the small mod in `probe/`, and the commands of real mods. Without a name of a check or a server it runs everything, which needs `forge-1.6.4`, `forge-1.7.10`, `forge-1.10.2`, `forge-1.12.2`, `lf-1.7.2`, `lf-1.7.10`, `lf-1.8.9`, `lf-1.10.2`, `lf-1.12.2`, `ornithe-1.3.2`, `ornithe-1.4.7`, `ornithe-1.5.2`, `ornithe-1.6.4`, `ornithe-1.7.10`, `ornithe2-1.8.9`, `ornithe2-1.12.2` and `quilt-1.12.2`.
+`mods.py` takes the same options and `--mods <folder>`, where it keeps the mods that it downloads. It checks the permission APIs of Forge, Fabric and Legacy Fabric with the small mod in `probe/`, and the commands of real mods. `--gp3d <folder>` adds the builds of GriefPrevention3D for old Fabric versions. Without a name of a check or a server it runs everything, which needs `forge-1.6.4`, `forge-1.7.10`, `forge-1.10.2`, `forge-1.12.2`, `lf-1.7.2`, `lf-1.7.10`, `lf-1.8.9`, `lf-1.10.2`, `lf-1.12.2`, `ornithe-1.3.2`, `ornithe-1.4.7`, `ornithe-1.5.2`, `ornithe-1.6.4`, `ornithe-1.7.10`, `ornithe2-b1.7.3`, `ornithe2-1.8.9`, `ornithe2-1.12.2` and `quilt-1.12.2`. GriefPrevention3D also needs `ornithe-b1.7.3`, `quilt-b1.7.3`, `ornithe2-1.7.10` and `quilt-1.7.10`.
 
 GitHub runs all of this for each push to `main` and once a week, if the owner of the repository accepted the [EULA](https://aka.ms/MinecraftEULA) and set the variable `MINECRAFT_EULA` to `true`. Without it, the job is skipped.
 
@@ -29,6 +31,8 @@ GitHub runs all of this for each push to `main` and once a week, if the owner of
 These also happen on the same servers without it. The scripts retry or avoid them.
 
 * Forge for 1.6.4 only lets clients with Forge in. The client says that it is one.
+* Beta 1.8 to 1.1 refuse an address that connects twice within five seconds. The clients use many of the addresses that a computer has for itself.
+* Up to 1.2.5, players appear in the air and have to fall. Beta puts them on beaches or into the sea, where items and portals get lost. The check then tries again after a respawn.
 * From 1.3.2 to 1.5.2, a list of commands with more than 119 characters disconnects the player who pressed tab. Operators get one with `/`.
 * 1.3.2 always protects the spawn, and kicks players who don't touch the ground after 80 packets. `allow-flight=true` stops the latter.
 * 1.3.2 only takes players through a portal who send a movement in every tick.

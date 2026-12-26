@@ -48,6 +48,15 @@ public final class BetaText {
 
     /** @param text one line with section sign codes */
     public static String line(String text) {
+        return line(text, true);
+    }
+
+    /** As above for Minecraft 1.1 to 1.2.5, which can show any character. */
+    public static String colours(String text) {
+        return line(text, false);
+    }
+
+    private static String line(String text, boolean smallFont) {
         StringBuilder out = new StringBuilder(text.length());
         for (int i = 0; i < text.length(); i++) {
             char c = text.charAt(i);
@@ -57,7 +66,7 @@ public final class BetaText {
                 // Beta shows an unknown code as white, so bold and the like would lose the colour.
                 if (code == 'r') code = 'f';
                 if ("0123456789abcdef".indexOf(code) >= 0) out.append(c).append(code);
-            } else if (FONT.indexOf(c) >= 0) {
+            } else if (!smallFont || FONT.indexOf(c) >= 0) {
                 out.append(c);
             } else {
                 out.append(REPLACEMENTS.getOrDefault(c, ""));

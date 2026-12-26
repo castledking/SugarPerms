@@ -38,10 +38,11 @@ import java.util.Properties;
 public final class Names {
     public static final String SERVER = "net/minecraft/server/MinecraftServer";
     private static final String[] INTERMEDIARIES = {"ornithe-gen2", "ornithe-gen1", "legacy-fabric", "legacy-fabric-v2"};
-    private static final String[] MARKERS = {"command", "commands", "player", "login"};
+    private static final String[] MARKERS = {"player", "players", "login"};
 
     private final Properties table;
     private final String namespace;
+    private boolean early;
 
     private Names(Properties table, String namespace) {
         this.table = table;
@@ -61,21 +62,32 @@ public final class Names {
                 return names;
             }
         }
-        throw new IllegalStateException("SugarPerms supports Minecraft 1.3.2 to 1.12.2 on Ornithe and Legacy Fabric. "
-                + "This is another version, or another loader.");
+        throw new IllegalStateException("This file of SugarPerms supports Minecraft Beta 1.7.3 to 1.12.2 on Ornithe, and 1.3.2 to 1.12.2 on Legacy Fabric. "
+                + "This is another version, or another loader. Babric has its own file.");
     }
 
     private boolean exist(ClassLoader loader) {
         for (String key : MARKERS) {
-            boolean found = false;
-            for (String name : all(key)) {
-                found |= loader.getResource(name + ".class") != null;
-            }
-            if (!found) {
+            if (!exists(loader, key)) {
                 return false;
             }
         }
-        return true;
+        this.early = !exists(loader, "commands") && exists(loader, "handler");
+        return this.early || exists(loader, "commands") && exists(loader, "command");
+    }
+
+    private boolean exists(ClassLoader loader, String key) {
+        for (String name : any(key)) {
+            if (loader.getResource(name + ".class") != null) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** Up to Minecraft 1.2.5, see {@link EarlyGame}. */
+    public boolean isEarly() {
+        return this.early;
     }
 
     private static Properties load() {
@@ -104,7 +116,7 @@ public final class Names {
     }
 
     public boolean is(String key, String name) {
-        for (String candidate : all(key)) {
+        for (String candidate : any(key)) {
             if (candidate.equals(name)) {
                 return true;
             }

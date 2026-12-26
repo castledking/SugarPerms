@@ -207,6 +207,21 @@ public class ModsBootstrap implements LuckPermsBootstrap, BootstrappedWithLoader
         this.plugin.getPermissionRegistry().insert(permission);
     }
 
+    @Override
+    public boolean claim(Object player, String[] args) {
+        return this.plugin.getCommandPermissions().forbidsClaim(player, args);
+    }
+
+    @Override
+    public boolean typed(Object source, String line) {
+        return this.plugin.getEarlyCommands().typed(source, line);
+    }
+
+    @Override
+    public boolean queued(Object source, String line) {
+        return this.plugin.getEarlyCommands().queued(source, line);
+    }
+
     // provide information about the plugin
 
     @Override

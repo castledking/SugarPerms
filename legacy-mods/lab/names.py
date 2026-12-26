@@ -22,24 +22,33 @@ S = "net/minecraft/server/"
 CLASSES = {
     "command": S + "command/Command",
     "commands": S + "command/handler/CommandRegistry",
+    "handler": "net/minecraft/command/handler/CommandHandler",
     "entity": ("net/minecraft/entity/Entity", "net/minecraft/entity/mob/player/PlayerEntity"),
     "login": S + "network/handler/ServerLoginNetworkHandler",
+    "human": "net/minecraft/entity/mob/player/PlayerEntity",
+    "mode": S + "ServerPlayerInteractionManager",
+    "play": S + "network/handler/ServerPlayNetworkHandler",
     "player": (S + "entity/living/player/ServerPlayerEntity", S + "entity/mob/player/ServerPlayerEntity"),
     "players": S + "PlayerManager",
     "rcon": S + "Console",
     "serializer": "net/minecraft/text/Text$Serializer",
     "server": S + "MinecraftServer",
-    "source": S + "command/source/CommandSource",
+    "source": (S + "command/source/CommandSource", "net/minecraft/command/source/CommandSource"),
     "text": "net/minecraft/text/Text",
 }
 MEMBERS = {
     "command.canUse": "canUse",
     "entity.dimension": "dimension",
+    "handler.run": "run",
+    "human.name": "name",
     "login.accept": "acceptLogin",
     "login.disconnect": "disconnect",
     "login.name": "playerName",
+    "mode.get": "getGameMode",
+    "play.command": "runCommand",
     "players.add": "add",
     "players.deop": "removeOp",
+    "players.isOp": "isOp",
     "players.op": "addOp",
     "players.remove": "remove",
     "players.respawn": "respawn",
@@ -47,7 +56,11 @@ MEMBERS = {
     "text.literal": "literal",
     "server.tick": "tick",
 }
-OPTIONAL = {"serializer", "text", "text.literal", "login.name"}  # before 1.6 chat is plain text, since 1.7 a player logs in with a profile
+# before 1.6 chat is plain text, and since 1.7 a player logs in with a profile
+OPTIONAL = {"serializer", "text", "text.literal", "login.name"}
+# up to 1.2.5 the commands are a part of the server, since 1.3 each is an object
+EARLY = {"handler", "handler.run", "human", "human.name", "mode", "mode.get", "play", "play.command", "players.isOp"}
+MODERN = {"command", "command.canUse", "commands"}
 
 
 class Tiny:
@@ -92,6 +105,8 @@ def feather(file):
                         original[member] = found[mojang], tiny.descriptor(descriptor, mojang)
                         result[member] = found[ornithe]
                 break
+    for key in EARLY if "commands" in original else MODERN:
+        original.pop(key, None), result.pop(key, None)
     return original, result
 
 
@@ -146,9 +161,10 @@ def main():
     def one(version):
         build = max(int(number) for number in re.findall(f"<version>{re.escape(version)}\\+build\\.(\\d+)<", builds))
         original, rows = feather(get(f"feather-{version}.jar", f"{ORNITHE}feather-gen2/{version}+build.{build}/feather-gen2-{version}+build.{build}-mergedv2.jar"))
+        gen1 = version if "commands" in original else version + "-server"
         rows = {"ornithe-gen2": rows}
         for namespace, reader, name, address in (
-                ("ornithe-gen1", intermediary, f"calamus1-{version}.jar", f"{ORNITHE}calamus-intermediary/{version}/calamus-intermediary-{version}-v2.jar"),
+                ("ornithe-gen1", intermediary, f"calamus1-{version}.jar", f"{ORNITHE}calamus-intermediary/{gen1}/calamus-intermediary-{gen1}-v2.jar"),
                 ("legacy-fabric", intermediary, f"lf-{version}.jar", f"{LEGACY_FABRIC}intermediary/{version}/intermediary-{version}-v2.jar"),
                 ("legacy-fabric-v2", intermediary, f"lf2-{version}.jar", f"{LEGACY_FABRIC_2}intermediary/{version}/intermediary-{version}-v2.jar"),
                 ("forge", forge, f"mcp-{version}.zip", f"{FORGE}{version}/mcp-{version}-srg.zip")):
@@ -161,12 +177,13 @@ def main():
     with ThreadPoolExecutor(4) as pool:
         for version, rows in zip(versions, pool.map(one, versions)):
             for namespace, row in rows.items():
+                other = EARLY if "commands" in row else MODERN
                 for key in {**CLASSES, **MEMBERS}:
-                    if key not in row and key not in OPTIONAL:
+                    if key not in row and key not in OPTIONAL | other:
                         print(f"{namespace} has no {key} in {version}", file=sys.stderr)
                     elif key in row and row[key] not in table.setdefault(namespace, {}).setdefault(key, []):
                         table[namespace][key].append(row[key])
-    ordered = sorted(versions, key=lambda version: [int(part) for part in version.split(".")])
+    ordered = sorted(versions, key=lambda version: (version[0] != "b", [int(part) for part in version.strip("b").split(".")]))
     print(HEADER.format(ordered[0], ordered[-1]))
     for namespace, keys in table.items():
         for key in sorted(keys):

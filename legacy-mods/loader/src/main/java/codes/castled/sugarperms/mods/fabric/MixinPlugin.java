@@ -28,10 +28,12 @@ package codes.castled.sugarperms.mods.fabric;
 import codes.castled.sugarperms.mods.Hooks;
 import codes.castled.sugarperms.mods.Names;
 import codes.castled.sugarperms.mods.Patches;
+import codes.castled.sugarperms.mods.RetroCommands;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
@@ -46,9 +48,14 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public void onLoad(String mixinPackage) {
-        Names names = Names.detect(getClass().getClassLoader());
-        this.patches = new Patches(names);
-        Hooks.install(names, new FabricMods());
+        try {
+            Names names = Names.detect(getClass().getClassLoader());
+            this.patches = new Patches(names);
+            Hooks.install(names, new FabricMods());
+        } catch (RuntimeException e) {
+            // Mixin goes on without this mod after an exception, and the server would run without permissions.
+            throw new Error(e.getMessage(), e);
+        }
     }
 
     @Override
@@ -67,7 +74,14 @@ public final class MixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public List<String> getMixins() {
-        return null;
+        List<String> mods = new ArrayList<>(); // these would leave warnings in the log of everyone else
+        if (RetroCommands.isTreeHere(getClass().getClassLoader())) {
+            mods.add("OpenedRetroCommands");
+        }
+        if (Patches.areClaimsHere(getClass().getClassLoader())) {
+            mods.add("OpenedClaims");
+        }
+        return mods;
     }
 
     @Override

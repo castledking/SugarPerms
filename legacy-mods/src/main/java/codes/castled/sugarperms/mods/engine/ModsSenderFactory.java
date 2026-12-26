@@ -25,7 +25,9 @@
 
 package codes.castled.sugarperms.mods.engine;
 
+import codes.castled.sugarperms.BetaText;
 import codes.castled.sugarperms.ShortText;
+import codes.castled.sugarperms.mods.EarlyGame;
 import codes.castled.sugarperms.mods.Game;
 import me.lucko.luckperms.common.locale.TranslationManager;
 import me.lucko.luckperms.common.sender.Sender;
@@ -45,14 +47,16 @@ import java.util.UUID;
 public class ModsSenderFactory extends SenderFactory<ModsPlugin, Object> {
     // 16 colours, and hover texts as they were before Minecraft 1.16
     private static final GsonComponentSerializer SERIALIZER = GsonComponentSerializer.builder().downsampleColors().emitLegacyHoverEvent().build();
-    /** More is cut off by the game before 1.6. */
-    static final int LONGEST_LINE = 119;
+    /** The game cuts off everything after 119 characters before 1.6, and up to 1.2.5 it adds two of its own. */
+    static final int LONGEST_LINE = 117;
 
     private final Game game;
+    private final boolean firstClients;
 
     public ModsSenderFactory(ModsPlugin plugin) {
         super(plugin);
         this.game = plugin.getBootstrap().getGame();
+        this.firstClients = plugin.getBootstrap().getServerVersion().startsWith("1.0."); // Beta 1.7.3 is 1.0.0-beta.7.3
     }
 
     static String json(Component message) {
@@ -68,6 +72,10 @@ public class ModsSenderFactory extends SenderFactory<ModsPlugin, Object> {
             return Collections.singletonList(PlainTextComponentSerializer.plainText().serialize(message));
         }
         String text = LegacyComponentSerializer.legacySection().serialize(message);
+        if (this.game instanceof EarlyGame) {
+            // Bold and the like came later. Up to 1.0 there are only as many characters as in Beta.
+            text = this.firstClients ? BetaText.line(text) : BetaText.colours(text);
+        }
         return this.game.chat() == Game.Chat.SHORT ? ShortText.split(text, LONGEST_LINE) : Collections.singletonList(text);
     }
 

@@ -57,6 +57,23 @@ public final class Hooks {
         String option(Object profile, String key);
 
         void discovered(String permission);
+
+        /**
+         * A player used a command of GriefPrevention3D.
+         *
+         * @return true if a permission forbids it
+         */
+        boolean claim(Object player, String[] args);
+
+        /**
+         * Up to Minecraft 1.2.5: a player typed a command.
+         *
+         * @return true if the game has nothing left to do
+         */
+        boolean typed(Object source, String line);
+
+        /** Up to Minecraft 1.2.5: the game would run this now, usually for the console. As above. */
+        boolean queued(Object source, String line);
     }
 
     private static Names names;
@@ -82,7 +99,7 @@ public final class Hooks {
 
     public static void start(Object server) {
         try {
-            game = new Game(names, server);
+            game = names.isEarly() ? new EarlyGame(names, server) : new Game(names, server);
             JarInJarClassLoader loader = new JarInJarClassLoader(Hooks.class.getClassLoader(), ENGINE_JAR);
             Engine starting = (Engine) loader.instantiatePlugin(ENGINE_CLASS, Game.class, game);
             starting.onLoad();
@@ -101,6 +118,9 @@ public final class Hooks {
     }
 
     public static void tick() {
+        if (game instanceof EarlyGame) {
+            ((EarlyGame) game).tick();
+        }
         Engine current = engine;
         if (current != null) {
             current.tick();
@@ -116,10 +136,15 @@ public final class Hooks {
         }
     }
 
-    public static boolean login(Object handler) {
+    /** @param packet null since Minecraft 1.3 */
+    public static boolean login(Object handler, Object packet) {
         Engine current = engine;
         if (current != null) {
-            return current.login(handler);
+            boolean waits = current.login(handler);
+            if (waits && packet != null) {
+                ((EarlyGame) game).askAgain(handler, packet);
+            }
+            return waits;
         }
         if (game != null) {
             game.refuse(handler, "{\"text\":\"" + NOT_LOADED + "\"}", NOT_LOADED);
@@ -173,6 +198,41 @@ public final class Hooks {
         if (current != null && permission != null) {
             current.discovered((String) permission);
         }
+    }
+
+    /** GriefPrevention3D for old Fabric versions would run this command now. */
+    public static boolean claim(Object player, String[] args) {
+        Engine current = engine;
+        return current != null && current.claim(player, args);
+    }
+
+    /** Up to Minecraft 1.2.5, as is the next one. */
+    public static boolean typed(Object connection, Object line) {
+        Engine current = engine;
+        return current != null && current.typed(connection, ((String) line).substring(1));
+    }
+
+    public static boolean queued(Object handler, Object command) {
+        Engine current = engine;
+        return current != null && current.queued(((EarlyGame) game).sourceOf(command), ((EarlyGame) game).lineOf(command));
+    }
+
+    /**
+     * For the tree of RetroCommands.
+     *
+     * @param answer what the node says without a permission
+     */
+    public static boolean canUse(boolean answer, Object node, Object source) {
+        Engine current = engine;
+        RetroCommands retro = current == null ? null : ((EarlyGame) game).retro();
+        return retro == null ? answer : retro.canUse(answer, node, source, current);
+    }
+
+    /** As above. If this is true, it doesn't show the manual of a command. */
+    public static boolean hidden(Object source, Object name) {
+        Engine current = engine;
+        RetroCommands retro = current == null ? null : ((EarlyGame) game).retro();
+        return retro != null && retro.isHidden(source, (String) name, current);
     }
 
     /** Before Minecraft 1.9 */

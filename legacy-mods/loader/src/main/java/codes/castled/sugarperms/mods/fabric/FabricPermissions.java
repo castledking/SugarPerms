@@ -26,10 +26,10 @@
 package codes.castled.sugarperms.mods.fabric;
 
 import codes.castled.sugarperms.mods.Hooks;
+import codes.castled.sugarperms.mods.Log;
 import me.lucko.fabric.api.permissions.v0.OptionRequestEvent;
 import me.lucko.fabric.api.permissions.v0.PermissionCheckEvent;
 import net.fabricmc.fabric.api.util.TriState;
-import org.apache.logging.log4j.LogManager;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -59,7 +59,7 @@ final class FabricPermissions {
             return; // Legacy Fabric API isn't here
         } catch (LinkageError e) {
             // Old versions need a class that only clients have.
-            LogManager.getLogger("LuckPerms").warn("This version of Legacy Fabric API has a permission API that doesn't work on servers: " + e);
+            Log.warn("This version of Legacy Fabric API has a permission API that doesn't work on servers: " + e, null);
             return;
         }
         try {
@@ -82,10 +82,10 @@ final class FabricPermissions {
                 }
             });
             if (!(Boolean) holder.getMethod("setPlayerPermissionsApi", api).invoke(null, ours)) {
-                LogManager.getLogger("LuckPerms").warn("Another mod answers the permission API of Legacy Fabric. SugarPerms has no say in it.");
+                Log.warn("Another mod answers the permission API of Legacy Fabric. SugarPerms has no say in it.", null);
             }
         } catch (ReflectiveOperationException e) {
-            LogManager.getLogger("LuckPerms").error("Unable to provide permissions to mods that use the permission API of Legacy Fabric", e);
+            Log.error("Unable to provide permissions to mods that use the permission API of Legacy Fabric", e);
         }
     }
 }

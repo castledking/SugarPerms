@@ -23,7 +23,7 @@ DENIED = "commands.generic.permission"
 # the client library knows protocol numbers by these names
 CLIENT = {"1.7.2": ["1.7", "4"], "1.7.10": ["1.7"], "1.8.9": ["1.8.8"], "1.8": ["1.8.8"]}
 # it doesn't know these, so there is another client for them
-PROTOCOL = {"1.3.2": 39, "1.4.2": 47, "1.4.4": 49, "1.4.5": 49, "1.4.6": 51, "1.4.7": 51,
+PROTOCOL = {"b1.7.3": 14, "b1.8": 17, "b1.8.1": 17, "1.0.1": 22, "1.1": 23, "1.2.1": 28, "1.2.4": 29, "1.2.5": 29, "1.3.2": 39, "1.4.2": 47, "1.4.4": 49, "1.4.5": 49, "1.4.6": 51, "1.4.7": 51,
             "1.5": 60, "1.5.1": 60, "1.5.2": 61, "1.6.1": 73, "1.6.2": 74, "1.6.4": 78}
 # before 1.6 the server doesn't send the keys of messages but English
 ENGLISH = {r"commands.generic.permission": "You do not have permission", "commands.time.set": "Set the time to", "commands.time.usage": "/time <set",
@@ -60,6 +60,7 @@ class Lines:
 
     def write(self, line):
         self.log.write(f"> {line}\n")
+        self.log.flush()
         self.p.stdin.write(line + "\n")
         self.p.stdin.flush()
 
@@ -84,7 +85,7 @@ class Lab:
     def __init__(self, options, name):
         self.options, self.name = options, name
         self.kind, self.version = name.split("-", 1)
-        self.minor = int(self.version.split(".")[1])
+        self.minor = 0 if self.version.startswith("b") else int(self.version.split(".")[1])
         self.weather = ("/toggledownfall", r"commands\.downfall\.success") if self.minor == 3 else ("/weather clear", r"commands\.weather\.")
         base = Path(options.servers) / name
         self.folder = Path(tempfile.mkdtemp(prefix=f"mods-{name}-", dir=options.work))
@@ -116,16 +117,17 @@ class Lab:
         memory = ["-Xmx900M", "-Xms256M", "-Dfile.encoding=UTF-8", "-Dfml.queryResult=confirm"]
         if self.kind == "forge":
             return [java, *memory, "-jar", next(j for j in jars if "forge" in j), "nogui"]
-        if self.kind in ("lf", "lf2"):
+        if (self.folder / "launch.json").exists():
             spec = json.loads((self.folder / "launch.json").read_text())
-            return [java, *memory, "-Dfabric.gameJarPath=server.jar", "-cp", os.pathsep.join(spec["cp"]), spec["main"], "nogui"]
+            return [java, *memory, "-Dfabric.gameJarPath=server.jar", "-Dloader.gameJarPath=server.jar", "-cp", os.pathsep.join(spec["cp"]), spec["main"], "nogui"]
         return [java, *memory, "-jar", next(j for j in jars if "launch" in j), "nogui"]
 
     def start(self):
         env = {k: v for k, v in os.environ.items() if k != "JAVA_TOOL_OPTIONS"}
         for attempt in range(4):
             self.boot(env, never=CRASH)
-            self.server.wait("RCON running", 10)
+            if self.uses_rcon:
+                self.server.wait("RCON running", 10)
             time.sleep(0.2)
             with socket.socket() as s:
                 if not self.uses_rcon or s.connect_ex(("127.0.0.1", self.rcon_port)) == 0:
@@ -550,8 +552,10 @@ def main():
     parser.add_argument("--extra", nargs="*", default=[], help="more mods")
     options = parser.parse_args()
 
+    from early import Early, is_early
+
     def one(name):
-        lab = Lab(options, name)
+        lab = Early(options, name) if is_early(name) else Lab(options, name)
         return attempt(lab, lab.run)
 
     failed = 0

@@ -12,9 +12,11 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import run
+from early import is_early
 
 # what a client has to say it has, if the file of the mod says something else
 CLAIMS = {"extracmds": ["assets/extracmds@1.0.0"]}
+NEEDS_JAVA_21 = "retro"  # these mods. Uses the java that is in the path
 TIME_SET = r"commands\.time\.set"
 MODRINTH, CURSE = "https://cdn.modrinth.com/data/", "https://cursemaven.com/curse/maven/"
 # name: address, start of its SHA-256
@@ -36,6 +38,10 @@ JARS = {
     "paradigm": (MODRINTH + "s4i32SJd/versions/kjG1X2WR/paradigm-12.0.7.jar", "c065cd410c610724"),
     "repair-1.12.2": (MODRINTH + "MalxXFS7/versions/t70dXHE4/repair-commands-1.0.3-legacy-fabric-1.12-1.12.2.jar", "c66d274e816d5311"),
     "repair-1.7.10": (MODRINTH + "MalxXFS7/versions/OA8LJ6kI/repair-commands-1.0.3-legacy-fabric-1.7-1.7.10.jar", "12d0eba31f1b8f9f"),
+    "retroapi": (MODRINTH + "iFaqJ8QH/versions/5Cw1darw/retroapi-0.5.7.jar", "e14c2c7e9d6d3523"),
+    "retrocommands-0.7.5": (MODRINTH + "wIWtkL0s/versions/MwJWQ1yw/retrocommands-0.7.5.jar", "394e99d1b395ce5a"),
+    "retrocommands-0.8.0": (MODRINTH + "wIWtkL0s/versions/Ren5B66R/retrocommands-0.8.0.jar", "7be1a4cdd1ea5138"),
+    "retrocommands-0.8.4": (MODRINTH + "wIWtkL0s/versions/woz9ZFeI/retrocommands-0.8.4.jar", "32dd4a3ef0cb86d1"),
     "swagwarps": (MODRINTH + "d0bDZhOO/versions/HsBmaUh6/swagwarps-1.7.0.7%2Bmc1.6.4-forge.jar", "8d679460d5ee953a"),
     "tpsethome-1.12.2": (MODRINTH + "t0oILrID/versions/GesIwMLB/tpsethome-forge-1.12.2-1.0.0.jar", "1a44a2afda4f4ece"),
     "tpsethome-1.7.10": (MODRINTH + "t0oILrID/versions/4V2dAQsy/tpsethome-forge-1.7.10-1.0.0.jar", "ef0202a11f1e4e51"),
@@ -56,7 +62,7 @@ class ModLab(run.Lab):
         self.start()
         for name in ("Alice", "Bob"):
             self.join(name)
-        self.console("op Bob", r"commands\.op\.success|Opped Bob")
+        self.console("op Bob", r"commands\.op\.success|Opped Bob|Opping Bob")
 
     def ask(self, name, question):
         self.server.drain()
@@ -71,6 +77,8 @@ class ModLab(run.Lab):
 
     def found(self, *nodes):
         """Whether /lp suggests these permissions."""
+        if is_early(self.name):
+            return # nothing is suggested there
         self.set("Bob", "luckperms.*", "true")
         time.sleep(0.6) # new permissions are looked at twice a second
         for node in nodes:
@@ -238,7 +246,123 @@ def ftb_utilities(lab):
         lab.bot("chat", name, "hello", "chat .*hello")
 
 
-# What to do on which servers, with which mods. "probe" is the mod in the folder of that name.
+def retro_commands(lab):
+    """It takes over all commands of Beta 1.7.3."""
+    unknown = "Unknown command"
+    time_set = "Set the time to"
+    own = "retrocommands.command."
+    lab.command("/time set 5", own + "time", time_set, unknown)
+    lab.command("/whoami", own + "whoami", "Alice|Bob", unknown, default=True)
+
+    def says(name, line, answer):
+        lab.server.drain()
+        lab.bot("chat", name, "/" + line)
+        said = lab.server.wait(f"PROBE {name} ", 5)
+        assert said.endswith(f"= {answer}."), f"{said!r}, not {answer!r}"
+
+    # permissions for the commands of the game stay, whatever runs them now
+    lab.set("Bob", "minecraft.command.time", "false")
+    lab.does("Bob", "/time set 5", time_set, unknown, False)
+    lab.set("Bob", own + "time", "true")
+    lab.does("Bob", "/time set 5", time_set, unknown, True)
+    lab.unset("Bob", own + "time")
+    lab.unset("Bob", "minecraft.command.time")
+
+    # other names, with their own permission or that of the command
+    whisper = "You whisper to"
+    for node, denied in (own + "msg", "msg tell w"), (own + "tell", "tell"), ("minecraft.command.tell", "tell"):
+        lab.set("Alice", node, "false")
+        for name in "msg", "tell", "w":
+            lab.does("Alice", f"/{name} Bob hello", whisper, unknown, name not in denied.split())
+        lab.unset("Alice", node)
+
+    # nothing is suggested or explained that a player can't use
+    says("Alice", "suggest ti", "")
+    says("Bob", "suggest ti", "time")
+    lab.set("Alice", own + "time", "true")
+    says("Alice", "suggest ti", "time")
+    says("Alice", "suggest time_set_da", "day")
+    lab.set("Bob", own + "time", "false")
+    says("Bob", "suggest ti", "")
+    lab.bot("chat", "Bob", "/help time", f"chat .*{unknown}")
+    lab.unset("Bob", own + "time")
+    lab.unset("Alice", own + "time")
+
+    # a permission stands in for being an operator, and for nothing else
+    lab.set("Alice", own + "vault", "true")
+    for name in "Alice", "Bob":
+        lab.does(name, "/vault", "PROBE", unknown, False)
+    says("Alice", "open", "true")
+    says("Alice", "vault", "in")
+    lab.does("Alice", "/vault empty", "PROBE", "Incorrect argument|" + unknown, False)
+    says("Bob", "vault empty", "emptied")
+    lab.unset("Alice", own + "vault")
+    lab.does("Alice", "/vault", "PROBE", unknown, False)
+
+    says("Alice", "ask probe.a", "DEFAULT true")
+    lab.set("Alice", "probe.a", "false")
+    says("Alice", "ask probe.a", "FALSE false")
+
+    # our own command, and the console
+    lab.bot("chat", "Alice", "/lp info", "chat .*Running .*LuckPerms", never="Platform")
+    lab.set("Bob", own + "stop", "false")
+    for line in "/stop", "/STOP", "/ stop", "//stop":
+        lab.does("Bob", line, "Stopping", unknown, False)
+    lab.console("whoami", "CONSOLE")
+    assert not any("Stopping" in line for line in lab.server.all)
+
+
+def retro_api(lab):
+    """Has the same commands. Players need the mod as well, and the client of this lab can't pretend that it has it."""
+    lab.console("lp info", "Running .*LuckPerms")
+    lab.console("time set 5", "Set the time to 5")
+    for name in "retrocommands.command.whoami", "retrocommands.command.vault":
+        lab.console(f"lp group default permission set {name} false", "Set " + name)
+    lab.console("whoami", "CONSOLE")
+    assert any("Found the permissions of" in line for line in lab.server.all)
+    assert not any("unsupported" in line.lower() for line in lab.server.all)
+
+
+def old_retro_commands(lab):
+    """Before 0.8"""
+    refused = "do not have permission|not found"
+    own = "retrocommands.command."
+    lab.command("/time set 5", own + "time", "Set time|Time set", refused)
+    lab.command("/whoami", own + "whoami", "Alice|Bob", refused, default=True)
+    lab.set("Bob", "minecraft.command.time", "false")
+    lab.does("Bob", "/time set 5", "Set time", refused, False)
+    lab.unset("Bob", "minecraft.command.time")
+    lab.set("Bob", own + "stop", "false")
+    for line in "/stop", "/STOP", "//stop":
+        lab.does("Bob", line, "Stopping", refused, False)
+    assert not any("Stopping" in line for line in lab.server.all)
+
+
+def claims(lab):
+    """GriefPrevention3D doesn't ask for permissions there, and looks up other names of its commands by itself."""
+    refused, listed = run.DENIED + "|do not have permission", "Remaining claim blocks|blocks from play"
+    node = "griefprevention.claimslist"
+    for command in "/claimslist", "/listclaims":
+        for name in "Alice", "Bob":
+            lab.does(name, command, listed, refused, True)
+            lab.set(name, node, "false")
+            lab.does(name, command, listed, refused, False)
+            lab.set(name, node, "true")
+            lab.does(name, command, listed, refused, True)
+            lab.unset(name, node)
+    lab.set("Alice", "griefprevention.*", "false")
+    lab.does("Alice", "/trust Bob", "claim", refused, False)
+    lab.does("Bob", "/claimslist", listed, refused, True)
+    lab.unset("Alice", "griefprevention.*")
+    # staff commands are still only for operators, and can be taken from them
+    staff, node = "/adminclaims", "griefprevention.adminclaims"
+    lab.set("Alice", node, "true")
+    lab.bot("chat", "Alice", staff, "chat .*", never="chat .*[Aa]dmin.*mode")
+    lab.set("Bob", node, "false")
+    lab.bot("chat", "Bob", staff, f"chat .*({refused})")
+
+
+# What to do on which servers, with which mods. "probe" is the mod in the folder of that name, "retro-probe" the one inside of it.
 CASES = [
     (forge_api, ["forge-1.10.2", "forge-1.12.2"], ["probe"]),
     (fabric_api, ["ornithe-1.7.10", "ornithe2-1.8.9", "quilt-1.12.2", "lf-1.7.2", "lf-1.10.2"], ["probe"]),
@@ -257,9 +381,19 @@ CASES = [
     (paradigm, ["forge-1.12.2"], ["paradigm"]),
     (ftb_utilities, ["forge-1.12.2"], ["ftblib", "ftbutilities"]),
     (yeths_tpa, ["lf-1.8.9", "lf-1.12.2"], ["yeths-tpa", "lf-api-1.11.1"]),
+    (retro_commands, ["ornithe2-b1.7.3"], ["retro-probe", "retrocommands-0.8.4"]),
+    (retro_api, ["ornithe2-b1.7.3"], ["retro-probe", "retroapi"]),
+    (retro_commands, ["ornithe2-b1.7.3"], ["retro-probe", "retrocommands-0.8.0"]),
+    (claims, ["ornithe-b1.7.3", "quilt-b1.7.3"], ["GriefPrevention3D-OrnitheGen1-b1.7.3"]),
+    (claims, ["ornithe2-b1.7.3"], ["GriefPrevention3D-Ornithe-b1.7.3"]),
+    (claims, ["ornithe-1.7.10"], ["GriefPrevention3D-OrnitheGen1-1.7.10"]),
+    (claims, ["ornithe2-1.7.10", "quilt-1.7.10"], ["GriefPrevention3D-Ornithe-1.7.10"]),
+    (claims, ["lf-1.7.10"], ["GriefPrevention3D-LegacyFabric-1.7.10"]),
+    (old_retro_commands, ["ornithe2-b1.7.3"], ["retrocommands-0.7.5"]),
     (repair, ["lf-1.7.10"], ["repair-1.7.10", "lf-api-1.13.3"]),
     (repair, ["lf-1.12.2"], ["repair-1.12.2", "lf-api-1.11.1"]),
 ]
+WITHOUT_PLAYERS = [retro_api]
 
 
 def download(name, folder):
@@ -304,29 +438,52 @@ def build_probe(options, folder):
     return file
 
 
+def build_retro_probe(options, folder):
+    """Its types come from RetroCommands, which is made for Java 21."""
+    path = [options.mod, download("retrocommands-0.8.4", options.mods), *Path(options.servers).glob("ornithe2-b1.7.3/libraries/net/fabricmc/fabric-loader/**/*.jar"),
+            *Path(options.servers).glob("**/com/mojang/authlib/**/*.jar")]
+    classes = folder / "retro-classes"
+    classes.mkdir()
+    env = {k: v for k, v in os.environ.items() if k != "JAVA_TOOL_OPTIONS"}
+    subprocess.run(["javac", "--release", "21", "-nowarn", "-proc:none", "-implicit:none", "-d", classes, "-cp", os.pathsep.join(map(str, path)),
+                    run.HERE / "probe/retro/RetroProbe.java"], check=True, env=env)
+    file = folder / "retro-probe.jar"
+    with zipfile.ZipFile(file, "w") as z:
+        z.write(run.HERE / "probe/retro/fabric.mod.json", "fabric.mod.json")
+        for entry in classes.rglob("*.class"):
+            z.write(entry, entry.relative_to(classes))
+    return file
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     run.arguments(parser)
     parser.add_argument("--mods", required=True, type=Path, help="where to keep the downloaded mods")
+    parser.add_argument("--gp3d", type=Path, help="a folder with builds of GriefPrevention3D, which leaves out its checks if it isn't there")
     parser.add_argument("only", nargs="*", help="names of checks, or of servers. Default: everything")
     options = parser.parse_args()
     options.mods.mkdir(exist_ok=True)
     cases = [(check, server, jars) for check, servers, jars in CASES for server in servers
              if not options.only or check.__name__ in options.only or server in options.only]
+    if not options.gp3d:
+        cases = [case for case in cases if case[0] is not claims]
     assert cases, "nothing has such a name"
 
     with tempfile.TemporaryDirectory(dir=options.work) as folder:
-        files = {name: download(name, options.mods) for name in {jar for case in cases for jar in case[2]} - {"probe"}}
+        files = {name: options.gp3d / f"{name}.jar" if name.startswith("GriefPrevention3D") else download(name, options.mods) for name in {jar for case in cases for jar in case[2]} - {"probe", "retro-probe"}}
         if any("probe" in case[2] for case in cases):
             files["probe"] = build_probe(options, Path(folder))
+        if any("retro-probe" in case[2] for case in cases):
+            files["retro-probe"] = build_retro_probe(options, Path(folder))
 
         def one(case):
             check, server, jars = case
-            lab = ModLab(argparse.Namespace(**{**vars(options), "extra": [files[jar] for jar in jars]}), server)
+            java = "java" if any(jar.startswith(NEEDS_JAVA_21) for jar in jars) else options.java
+            lab = ModLab(argparse.Namespace(**{**vars(options), "java": java, "extra": [files[jar] for jar in jars]}), server)
             lab.claims = CLAIMS.get(check.__name__)
 
             def everything():
-                lab.begin()
+                lab.start() if check in WITHOUT_PLAYERS else lab.begin()
                 check(lab)
                 lab.stop()
             return run.attempt(lab, everything)
