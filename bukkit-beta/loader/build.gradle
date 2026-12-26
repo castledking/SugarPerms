@@ -1,0 +1,49 @@
+plugins {
+    alias(libs.plugins.shadow)
+}
+
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = 'https://github.com/retromcorg/Project-Poseidon/releases/download'
+                patternLayout { artifact '[revision]/[module]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule('com.legacyminecraft.poseidon', 'poseidon-craftbukkit') }
+    }
+}
+
+// Many Beta servers run Java 8. The entry point has to load there to say that it needs Java 11.
+java { disableAutoTargetJvm() }
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.compilerArgs += '-Xlint:-options'
+}
+
+dependencies {
+    compileOnly 'com.legacyminecraft.poseidon:poseidon-craftbukkit:1.1.12-261108-0541-6943873'
+
+    implementation project(':api')
+    implementation project(':common:loader-utils')
+}
+
+processResources {
+    inputs.property('pluginVersion', project.ext.fullVersion)
+    filesMatching('plugin.yml') {
+        expand 'pluginVersion': project.ext.fullVersion
+    }
+}
+
+shadowJar {
+    archiveFileName = "LuckPerms-Bukkit-Beta-${project.ext.fullVersion}.jar"
+
+    from {
+        project(':bukkit-beta').tasks.shadowJar.archiveFile
+    }
+}
+
+artifacts {
+    archives shadowJar
+}

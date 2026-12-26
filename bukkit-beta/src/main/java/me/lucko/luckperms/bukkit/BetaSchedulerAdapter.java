@@ -23,29 +23,26 @@
  *  SOFTWARE.
  */
 
-package codes.castled.sugarperms;
+package me.lucko.luckperms.bukkit;
 
-import java.nio.charset.StandardCharsets;
-import java.util.UUID;
-import java.util.Objects;
+import me.lucko.luckperms.common.plugin.scheduler.JavaSchedulerAdapter;
+import me.lucko.luckperms.common.sender.Sender;
 
-public final class LegacyIdentity {
-    private LegacyIdentity() {}
+public class BetaSchedulerAdapter extends JavaSchedulerAdapter {
+    private final LPBukkitBootstrap bootstrap;
 
-    public static UUID authenticated(UUID id) {
-        return Objects.requireNonNull(id);
+    public BetaSchedulerAdapter(LPBukkitBootstrap bootstrap) {
+        super(bootstrap);
+        this.bootstrap = bootstrap;
     }
 
-    public static UUID offline(String name) {
-        return named("OfflinePlayer:", name);
+    /** Runs a task on the main thread in the next tick. */
+    public void executeSync(Runnable task) {
+        this.bootstrap.getServer().getScheduler().scheduleSyncDelayedTask(this.bootstrap.getLoader(), task);
     }
 
-    public static UUID beta(String name) {
-        return named("SugarPerms:beta:", name);
-    }
-
-    private static UUID named(String prefix, String name) {
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("Empty player name");
-        return UUID.nameUUIDFromBytes((prefix + name).getBytes(StandardCharsets.UTF_8));
+    @Override
+    public void executeSync(Sender ctx, Runnable task) {
+        executeSync(task);
     }
 }

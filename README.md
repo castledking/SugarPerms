@@ -1,10 +1,12 @@
 # SugarPerms
 
-SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. The first experimental platform is **Babric Beta 1.7.3**.
+SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. Its experimental additions are for **Beta 1.7.3**: Babric, and Bukkit servers such as Project Poseidon, UberBukkit and CraftBukkit.
 
 Use the [compatibility matrix](docs/compatibility.md) to see what has been tried on real servers. The original [LuckPerms README](UPSTREAM.md), [MIT license](LICENSE.txt), upstream Git history and `net.luckperms.api` packages are preserved. Please report distribution issues [here](https://github.com/castledking/SugarPerms/issues).
 
 ## Try the Beta server
+
+### Babric
 
 1. Use a private test world with Babric's **server** intermediary for Beta 1.7.3 and Fabric Loader 0.19.3. Use Java 17 for the base mod or Java 21 with RetroCommands 0.8.4.
 2. Put the SugarPerms Babric jar in `mods/`. Remove other LuckPerms or Fabric Permissions API providers first. Allow the usual LuckPerms library downloads on first boot.
@@ -27,18 +29,37 @@ lp user Maple permission unset chat.private
 
 The second command blocks the registered redirects `/tell` and `/w` too. The third restores the native fallback. Existing operator and command requirements always apply. Only explicitly configured canonical roots participate. Use `/stsync 2` with [SugarTab](https://github.com/castledking/SugarTab) to subscribe to visible labels for one minute.
 
+### Poseidon, UberBukkit and CraftBukkit
+
+1. Run the server on **Java 11 or newer** (Poseidon V2 needs 25). On Java 8 the plugin refuses to load and says so.
+2. Put the SugarPerms Bukkit-Beta jar in `plugins/`, without another permission manager. Start the server and run `lp info` in the console.
+3. Configuration and the default H2 database live in `plugins/LuckPerms/`. Plugins see ordinary Bukkit permissions.
+4. Many Beta plugins have commands without a permission. `plugins/LuckPerms/commands.properties` can add one, so that you can take a command away from someone. Restart after editing it.
+
+```properties
+synthetic-command-permissions=true
+# <plugin>.command.home
+command.home=auto
+# or every command without a permission
+command.*=auto
+```
+
+Everyone keeps their access until you set a node to false. The [matrix](docs/compatibility.md#beta-bukkit) lists what was tried and what isn't supported.
+
+### Player identity
+
 **Beta identity matters.** A player who can sign in under someone else's name can use their name-based permissions. Keep unverified servers isolated from authenticated databases. See [identity and migration](docs/compatibility.md#identity-and-migration) before assigning privileges.
 
 ## Modern servers
 
-Choose the Bukkit jar for Sugarcane and compatible modern servers. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. The separate Bukkit Legacy artifact follows upstream's target and has no Beta Bukkit support claim.
+Choose the Bukkit jar for Sugarcane and compatible modern servers. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. The separate Bukkit Legacy artifact follows upstream's target. It isn't the one for Beta.
 
 ## Build
 
 Use JDK 25 and a full checkout including the upstream v5.5 tag.
 
 ```sh
-./gradlew --configure-on-demand :common:test :standalone:test :babric:test :babric:shadowJar :bukkit:loader:shadowJar :bukkit-legacy:loader:shadowJar sugarPermsDistribution
+./gradlew --configure-on-demand :common:test :standalone:test :legacy:test :babric:test sugarPermsDistribution
 ```
 
-Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request. A weekly run merges upstream master into an ephemeral checkout and tests the result. Maintainers decide when to promote a tested merge to main. [Real-server lab instructions](babric/lab/README.md) cover testing beyond compilation.
+Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request. A weekly run merges upstream master into an ephemeral checkout and tests the result. Maintainers decide when to promote a tested merge to main. Real-server labs for [Babric](babric/lab/README.md) and [Beta Bukkit](bukkit-beta/lab/README.md) cover testing beyond compilation.

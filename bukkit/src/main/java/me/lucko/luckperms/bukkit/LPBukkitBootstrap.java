@@ -245,6 +245,11 @@ public class LPBukkitBootstrap implements LuckPermsBootstrap, LoaderBootstrap, B
         return this.loader.getDataFolder().toPath().toAbsolutePath();
     }
 
+    /** The online players. Beta servers list them in another way, so shared code asks here. */
+    public Collection<? extends Player> getPlayers() {
+        return getServer().getOnlinePlayers();
+    }
+
     @Override
     public Optional<Player> getPlayer(UUID uniqueId) {
         return Optional.ofNullable(getServer().getPlayer(uniqueId));

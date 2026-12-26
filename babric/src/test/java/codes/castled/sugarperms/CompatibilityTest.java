@@ -28,15 +28,10 @@ package codes.castled.sugarperms;
 import me.lucko.fabric.api.permissions.v0.*;
 import net.fabricmc.fabric.api.util.TriState;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import java.io.IOException;
-import java.nio.file.*;
 import java.util.*;
 import static org.junit.jupiter.api.Assertions.*;
 
 class CompatibilityTest {
-    @TempDir Path dir;
-
     @Test void defaultsAndExplicitDenials() {
         Object a = new Object(), b = new Object();
         PermissionCheckEvent provider = (player, node) -> player == a ? TriState.FALSE : TriState.DEFAULT;
@@ -63,31 +58,10 @@ class CompatibilityTest {
     }
 
     @Test void commandsOnlyRestrict() {
-        for (TriState state : TriState.values()) assertFalse(CommandPolicy.allow(false, state));
-        assertFalse(CommandPolicy.allow(true, TriState.FALSE));
-        assertTrue(CommandPolicy.allow(true, TriState.DEFAULT));
-        assertTrue(CommandPolicy.allow(true, TriState.TRUE));
-    }
-
-    @Test void disabledAndExplicitRoots() throws IOException {
-        Path path = dir.resolve("commands.properties");
-        assertNull(new CommandPolicy(path).permission("msg"));
-        Files.writeString(path, "synthetic-command-permissions=true\ncommand.msg=chat.private\ncommand.home=auto\n");
-        CommandPolicy rules = new CommandPolicy(path);
-        assertEquals("chat.private", rules.permission("msg"));
-        assertEquals("retrocommands.command.home", rules.permission("home"));
-        assertNull(rules.permission("op"));
-        Files.writeString(path, "command.home=*");
-        assertThrows(IOException.class, () -> new CommandPolicy(path));
-    }
-
-    @Test void namesStayIsolated() {
-        UUID auth = UUID.randomUUID();
-        assertEquals(auth, LegacyIdentity.authenticated(auth));
-        assertNotEquals(LegacyIdentity.beta("Birch"), LegacyIdentity.offline("Birch"));
-        assertNotEquals(LegacyIdentity.beta("Birch"), LegacyIdentity.beta("birch"));
-        assertEquals(UUID.fromString("455c275b-ccdd-3d5d-88d0-7487f463fa67"), LegacyIdentity.beta("Maple"));
-        assertThrows(IllegalArgumentException.class, () -> LegacyIdentity.beta(" "));
+        for (TriState state : TriState.values()) assertFalse(BetaServer.allow(false, state));
+        assertFalse(BetaServer.allow(true, TriState.FALSE));
+        assertTrue(BetaServer.allow(true, TriState.DEFAULT));
+        assertTrue(BetaServer.allow(true, TriState.TRUE));
     }
 
     @Test void suggestionReplacementIsBoundedAndExpires() {

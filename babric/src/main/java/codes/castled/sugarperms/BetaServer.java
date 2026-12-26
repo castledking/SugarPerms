@@ -77,7 +77,12 @@ public final class BetaServer extends LuckPermsApplication {
         BetaServer app = new BetaServer();
         try {
             java.nio.file.Files.createDirectories(app.dataDirectory());
-            app.commands = new CommandPolicy(app.dataDirectory().resolve("commands.properties"));
+            app.commands = new CommandPolicy(app.dataDirectory().resolve("commands.properties"), """
+                    synthetic-command-permissions=false
+                    # Only declared roots are managed. Use auto for retrocommands.command.<root>.
+                    # command.whoami=auto
+                    # command.msg=chat.private
+                    """, false);
         } catch (IOException e) {
             throw new IllegalStateException("Failed to read commands.properties", e);
         }
@@ -196,7 +201,7 @@ public final class BetaServer extends LuckPermsApplication {
 
     public static String commandPermission(String root) {
         BetaServer app = active;
-        return app == null ? null : app.commands.permission(root);
+        return app == null ? null : app.commands.permission(root, "retrocommands.command." + root);
     }
 
     private static QueryOptions query(Object player) {
@@ -208,6 +213,11 @@ public final class BetaServer extends LuckPermsApplication {
         var contexts = base.context().mutableCopy();
         contexts.add("world", world);
         return base.toBuilder().context(contexts).build();
+    }
+
+    /** A managed node can only take a command away, never give one. */
+    static boolean allow(boolean nativeAllowed, TriState answer) {
+        return nativeAllowed && answer.orElse(true);
     }
 
     static TriState check(Object player, String permission) {

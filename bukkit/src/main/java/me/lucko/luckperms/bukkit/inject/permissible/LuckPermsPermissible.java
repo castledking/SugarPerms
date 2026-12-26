@@ -299,7 +299,7 @@ public class LuckPermsPermissible extends PermissibleBase {
         // but we don't need to do anything else in this method, unlike the CB impl.
     }
 
-    @Override
+    // no @Override, this is private in the Beta 1.7.3 API
     public void clearPermissions() {
         this.hookedAttachments.forEach(LuckPermsPermissionAttachment::remove);
     }

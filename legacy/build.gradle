@@ -1,0 +1,6 @@
+// Helpers shared by the Beta platforms. No Minecraft, Bukkit or loader classes in here.
+dependencies {
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.13.0'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+test { useJUnitPlatform() }

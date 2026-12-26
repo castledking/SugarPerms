@@ -1,0 +1,14 @@
+# +----------------------------------------------------------------------------------------------+ #
+# |                                        BETA IDENTITY                                         | #
+# +----------------------------------------------------------------------------------------------+ #
+
+# Which id a player's permissions are stored under.
+#
+# - auto    The player's account id if this server verified the login (online-mode=true), otherwise
+#           an id made from the exact name. Poseidon also looks up account ids by name on offline
+#           servers. Those say nothing about who is really playing, so "auto" doesn't use them.
+# - server  Whatever id the server reports. Only use this behind a proxy which verifies logins.
+# - name    Always an id made from the exact name. Matches SugarPerms on Babric.
+#
+# Changing this gives players a new, empty id. Their old data stays where it was.
+legacy-identity: auto

@@ -8,6 +8,7 @@ repositories {
 }
 dependencies {
     implementation project(':api')
+    implementation project(':legacy')
     implementation project(':common:loader-utils')
     implementation(project(':standalone:app')) {
         exclude group: 'io.netty'

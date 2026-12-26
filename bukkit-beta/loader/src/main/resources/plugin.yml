@@ -1,0 +1,11 @@
+name: LuckPerms
+version: '${pluginVersion}'
+description: SugarPerms, a permissions plugin based on LuckPerms
+author: Luck
+website: https://github.com/castledking/SugarPerms
+main: me.lucko.luckperms.bukkit.loader.BetaLoaderPlugin
+load: STARTUP
+commands:
+  luckperms:
+    description: Manage permissions
+    aliases: [lp, perm, perms, permission, permissions]

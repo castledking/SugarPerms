@@ -111,7 +111,7 @@ public final class LuckPermsSubscriptionMap implements Map<String, Map<Permissib
     }
 
     public @NonNull Set<Permissible> subscribers(String permission) {
-        Collection<? extends Player> onlinePlayers = this.plugin.getBootstrap().getServer().getOnlinePlayers();
+        Collection<? extends Player> onlinePlayers = this.plugin.getBootstrap().getPlayers();
         Set<Permissible> set = new HashSet<>(onlinePlayers.size() + this.subscriptions.size());
 
         // add permissibles from the subscriptions map

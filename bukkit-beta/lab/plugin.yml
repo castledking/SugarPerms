@@ -1,0 +1,17 @@
+name: Lab
+main: Lab
+version: '1'
+commands:
+  check: {description: Report a permission}
+  travel: {description: Go to the other world}
+  attach: {description: Toggle a permission attachment}
+  shout: {description: Tell everyone with a permission}
+  open: {description: Has no permission, aliases: [o]}
+  guarded: {description: Has a permission, permission: lab.guarded}
+permissions:
+  lab.guarded: {description: For operators, default: op}
+  lab.member: {description: For everyone, default: true}
+  lab.parent:
+    description: Includes another
+    default: false
+    children: {lab.child: true}

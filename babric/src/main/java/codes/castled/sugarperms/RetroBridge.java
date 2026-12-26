@@ -62,7 +62,7 @@ public final class RetroBridge {
         try {
             Object player = GET_PLAYER.invoke(source);
             if (player == null) return true;
-            return CommandPolicy.allow(true, Permissions.getPermissionValue(player, permission));
+            return BetaServer.allow(true, Permissions.getPermissionValue(player, permission));
         } catch (ReflectiveOperationException ex) {
             return false;
         }

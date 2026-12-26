@@ -130,6 +130,10 @@ public class LuckPermsPermissionAttachment extends PermissionAttachment {
      * The fake map proxies calls back to the methods on this attachment
      */
     private void injectFakeMap() {
+        if (!PERMISSION_ATTACHMENT_PERMISSIONS_FIELD.getType().isAssignableFrom(FakeBackingMap.class)) {
+            return; // a TreeMap on Beta servers
+        }
+
         // inner class - this proxies calls back to us
         FakeBackingMap fakeMap = new FakeBackingMap();
 

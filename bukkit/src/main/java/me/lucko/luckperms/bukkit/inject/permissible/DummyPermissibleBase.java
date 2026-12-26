@@ -85,7 +85,7 @@ public class DummyPermissibleBase extends PermissibleBase {
     @Override public @NonNull PermissionAttachment addAttachment(@NonNull Plugin plugin) { return null; }
     @Override public void removeAttachment(@NonNull PermissionAttachment attachment) {}
     @Override public void recalculatePermissions() {}
-    @Override public void clearPermissions() {}
+    public void clearPermissions() {} // no @Override, this is private in the Beta 1.7.3 API
     @Override public PermissionAttachment addAttachment(@NonNull Plugin plugin, @NonNull String name, boolean value, int ticks) { return null; }
     @Override public PermissionAttachment addAttachment(@NonNull Plugin plugin, int ticks) { return null; }
     @Override public @NonNull Set<PermissionAttachmentInfo> getEffectivePermissions() { return Collections.emptySet(); }

@@ -12,8 +12,13 @@
 | SugarTab Beta | Optional chat label snapshots with live replacements, capped at eight 90-character lines | Real Babric and Ornithe Beta clients connected to Babric with RetroCommands. Both removed and restored whoami in an open list on denial and reset |
 | Sugarcane 26.4.1 | Upstream Bukkit/Folia, SugarTab 1.12.2 Ornithe, ViaVersion 5.13.3 snapshot, ViaBackwards 5.13.2, ViaRewind installed | Connected real client. A non-op's open list updated on live LP grant and explicit denial. Alias, plugin hiding, region-owned arguments, descriptions, op/deop, items and parse errors passed |
 | Bukkit Legacy | Unmodified upstream platform | Built only |
-| Poseidon 1.1.12 | API inspection found permission attachments and player UUID methods | No SugarPerms plugin yet. Requires verification of account provenance and permission refresh semantics |
-| CraftBukkit Beta, UberBukkit | Separate target needed | Unverified |
+| Project Poseidon 1.1.12 | Beta Bukkit plugin, Java 11 or newer. Tried on 11 | Two simultaneous protocol 14 clients: grants, denials, defaults, child permissions, broadcasts, groups, wildcards, world context, temporary grants, attachments, operators on and off, synthetic command permissions, H2 restart, `/reload`, refusal without a database |
+| Project Poseidon V2 2.0.0-rc-5 | Same jar, Java 25 | Same checks |
+| UberBukkit 2.0.2 | Same jar, Java 11 or newer. Tried on 17 | Same checks, protocol 14 clients only |
+| CraftBukkit b1092 for Beta 1.7.3 | Same jar, Java 11 or newer. Tried on 21 | Same checks. No pre-login event exists in offline mode, see below |
+| Beta Bukkit with GP3D 19.3.9 | GP3D's own `griefprevention.*` nodes | On all four servers: denied claimslist including an alias, second player kept access |
+| Beta Bukkit with the SugarTab companion | `/stsync 1` snapshot | On all four servers: a denied command left the list of one player only |
+| CraftBukkit 1060 and older, other Beta versions | Written against the same API | Unverified. Builds before 1.7.3 have no permission attachments, so they can't be supported this way |
 | Ornithe Fabric/Quilt Beta through 1.12.2, Legacy Fabric 1.3–1.12.2, Forge 1.7.10–1.12.2 | Need target-specific game descriptors, lifecycle and command hooks | No release claim. Babric mixins must stay on the Babric server mapping |
 | Other upstream platforms, storage backends and web editor | Retained upstream implementations | No new end-to-end verification |
 
@@ -30,9 +35,18 @@ The base is [LuckPerms aeeb949](https://github.com/LuckPerms/LuckPerms/commit/ae
 * [RetroCommands](https://github.com/matthewperiut/retrocommands) declares CC0 and [RetroAPI](https://github.com/matthewperiut/retroapi) declares MIT in its mod metadata. Neither is bundled. The old CommandRegistry in these releases forwards into the same dispatcher. A return hook can only narrow canUse. The manual lookup and completion paths also check eligibility. SugarTab evaluates fresh player sources on the server thread once per second during an opt-in subscription. It sends changed labels only. It never receives permission records. Execution independently runs the dispatcher checks. This Beta transport has no argument or tooltip channel.
 * GP3D's optional hook uses the existing griefprevention namespace after alias parsing. Explicit denials can restrict the command. Grants retain all GP3D ownership and staff checks. No synthetic claim ownership or privileges are created.
 
+## Beta Bukkit
+
+One jar covers the four servers above. It compiles the calculators and permissible classes of the modern Bukkit module unchanged, and replaces what Beta lacks: events, scheduler, sender, configuration and login handling.
+
+* **Logins.** Poseidon V2 loads a player's data in its asynchronous pre-login event. Poseidon 1 and UberBukkit put the login on hold until the data is there, and other plugins can still refuse it. CraftBukkit has no pre-login event with `online-mode=false`, so the data loads during the login on the main thread, for up to five seconds. Use a local database there. If loading fails, the login is refused.
+* **Commands without a permission.** `plugins/LuckPerms/commands.properties` can add one, either to single commands or with `command.*=auto`. The automatic node is `<plugin>.command.<command>` and covers aliases. It's granted to everyone until an explicit denial. The command keeps its own checks and its plugin stays in charge. A denial also applies to operators, who otherwise keep every permission they had. Commands with a permission of their own keep it, and entries for unknown commands are reported as unsupported in the log.
+* **Limits.** Commands which plugins handle in a chat event, and commands of the server itself, can't be given a permission. `Server.broadcast(message, permission)` ignores the permission on Poseidon 1 and UberBukkit with or without this plugin. Plugins which edit permission attachments by reflection aren't followed. There is no support for the "Permissions" 2.x/3.x plugin API from before Bukkit had permissions. Economy, chat and placeholder bridges are not included.
+* **Unverified.** Online mode and proxies, MySQL and other remote databases, messaging, and long-running servers.
+
 ## Identity and migration
 
-Beta keys are Java name UUIDs over UTF-8 `SugarPerms:beta:` plus the exact login name. Case changes yield separate IDs. The offline helper uses `OfflinePlayer:` and the authenticated adapter accepts an already verified UUID. The Babric path never selects either automatically. Shared username indexes are risky even with distinct UUIDs. Keep storage and messaging isolated by trust domain.
+Beta keys are Java name UUIDs over UTF-8 `SugarPerms:beta:` plus the exact login name. Case changes yield separate IDs. The offline helper uses `OfflinePlayer:` and the authenticated adapter accepts an already verified UUID. The Babric path never selects either automatically. The Beta Bukkit plugin uses the same name-based keys by default. With `legacy-identity: auto` it only uses an account ID if the server runs in online mode and checked that login. Poseidon also looks up account IDs by name in offline mode, and UberBukkit has a list of names which skip the check. Neither proves who is playing, so neither is used. Shared username indexes are risky even with distinct UUIDs. Keep storage and messaging isolated by trust domain.
 
 1. Stop writes and back up both databases, configurations and an LP export. Test restoration on an isolated copy.
 2. Verify each old ID and each destination account independently. For Poseidon, verify the online authentication chain and exclude offline UUID fallbacks. Document a one-to-one mapping and resolve collisions manually. Leave uncertain entries untouched.

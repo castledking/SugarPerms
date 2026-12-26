@@ -72,7 +72,7 @@ subprojects {
 // Keep upstream plugin identifiers, package names and the nested loader filenames.
 tasks.register('sugarPermsDistribution', Sync) {
     into layout.buildDirectory.dir("sugarperms")
-    [':babric', ':bukkit:loader', ':bukkit-legacy:loader'].each { path ->
+    [':babric', ':bukkit:loader', ':bukkit-legacy:loader', ':bukkit-beta:loader'].each { path ->
         def component = project(path)
         dependsOn "${path}:shadowJar"
         from({ component.tasks.named('shadowJar').get().archiveFile })
