@@ -48,6 +48,17 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class Game {
     private static final int MAX_WRAPPERS = 8;
+    private static final int LONGEST_REASON = 256;
+
+    /** What the game takes as a line of chat. */
+    public enum Chat {
+        /** Up to 1.5.2: text with colour codes, cut off after 119 characters */
+        SHORT,
+        /** 1.6: text with colour codes */
+        LONG,
+        /** Since 1.7: JSON */
+        COMPONENTS
+    }
 
     private final Object server;
     private final ClassLoader loader;
@@ -72,7 +83,9 @@ public final class Game {
     private final Method playerProfile;
     private final Method profileId;
     private final Method profileName;
+    /** The profile, or before 1.7 the name. */
     private final Field loginProfile;
+    private final Chat chat;
     private final Field dimension;
     private final Field locale;
     private final Field gameModeHolder;
@@ -90,27 +103,34 @@ public final class Game {
         this.player = type(names, "player");
         this.players = type(names, "players");
         this.rcon = type(names, "rcon");
-        Class<?> text = type(names, "text");
-        Class<?> serializer = type(names, "serializer");
         Class<?> login = type(names, "login");
-        Class<?> profile = Class.forName("com.mojang.authlib.GameProfile", false, this.loader);
+        // Before 1.7, players only have a name.
+        Field loginName = anyField(names, login, "login.name");
+        Class<?> profile = loginName != null ? null : Class.forName("com.mojang.authlib.GameProfile", false, this.loader);
 
         this.canUse = named(this.command, names.all("command.canUse"));
         this.commandName = find(this.command, String.class, false);
         this.sourceName = find(this.source, String.class, false);
-        this.sendText = find(this.source, void.class, false, text);
-        this.readText = find(serializer, text, true, String.class);
-        this.run = find(this.commands, int.class, false, this.source, String.class);
+        Class<?> text = loginName != null && !exists(names, "text") ? null : type(names, "text");
+        this.chat = text == null ? Chat.SHORT : loginName != null ? Chat.LONG : Chat.COMPONENTS;
+        this.sendText = find(this.source, void.class, false, text == null ? String.class : text);
+        this.readText = text == null ? null : this.chat == Chat.LONG ? named(text, names.all("text.literal"))
+                : find(type(names, "serializer"), text, true, String.class);
+        this.run = either(this.commands, new Class<?>[]{int.class, void.class}, this.source, String.class);
         this.register = find(this.commands, this.command, false, this.command);
         this.registered = find(this.commands, Map.class, false);
         this.refuse = named(login, names.all("login.disconnect"));
         this.addOp = named(this.players, names.all("players.op"));
         this.removeOp = named(this.players, names.all("players.deop"));
-        this.playerProfile = find(this.player, profile, false);
-        this.profileId = accessible(profile.getMethod("getId"));
-        this.profileName = accessible(profile.getMethod("getName"));
-        this.loginProfile = field(login, profile);
-        this.dimension = accessible(type(names, "entity").getDeclaredField(names.all("entity.dimension")[0]));
+        this.playerProfile = profile == null ? null : find(this.player, profile, false);
+        this.profileId = profile == null ? null : accessible(profile.getMethod("getId"));
+        this.profileName = profile == null ? null : accessible(profile.getMethod("getName"));
+        this.loginProfile = profile == null ? loginName : field(login, profile);
+        Field dimension = null;
+        for (Class<?> type = this.player; type != null && dimension == null; type = type.getSuperclass()) {
+            dimension = anyField(names, type, "entity.dimension");
+        }
+        this.dimension = Objects.requireNonNull(dimension, "dimension");
         this.locale = onlyField(this.player, String.class);
 
         Field holder = null;
@@ -182,10 +202,10 @@ public final class Game {
                 return null;
             } else if (returns == int.class) {
                 return name.compareTo(this.command.isInstance(args[0]) ? commandName(args[0]) : "");
-            } else if (returns == boolean.class && argument(args, String[].class) == null) {
+            } else if (returns == boolean.class && count > 0 && this.source.isAssignableFrom(method.getParameterTypes()[count - 1])) {
                 return body.canUse(argument(args, this.source));
             }
-            return returns == boolean.class ? false : null; // no argument is a selector
+            return returns == boolean.class ? false : null; // no argument is the name of a player
         });
         call(this.register, part(this.commands), proxy);
         return proxy;
@@ -275,7 +295,7 @@ public final class Game {
 
     /** The profile of {@link #playerBehind}, or null. A profile is its own. */
     public Object profileBehind(Object source) {
-        if (this.playerProfile.getReturnType().isInstance(source)) {
+        if (this.playerProfile == null ? source instanceof String : this.playerProfile.getReturnType().isInstance(source)) {
             return source;
         }
         Object player = playerBehind(source);
@@ -286,19 +306,28 @@ public final class Game {
         return (String) call(this.sourceName, source);
     }
 
-    public void send(Object source, String json) {
-        call(this.sendText, source, text(json));
+    public Chat chat() {
+        return this.chat;
     }
 
-    /** The game has a strict and a lenient reader. The strict one wants an object, also for plain text. */
-    private Object text(String json) {
-        return call(this.readText, null, json.startsWith("\"") ? "{\"text\":" + json + "}" : json);
+    /** @param line in the form of {@link #chat()} */
+    public void send(Object source, String line) {
+        call(this.sendText, source, text(line));
+    }
+
+    private Object text(String line) {
+        if (this.chat == Chat.SHORT) {
+            return line;
+        }
+        // For JSON, the game has a strict and a lenient reader. The strict one wants an object, also for plain text.
+        return call(this.readText, null, this.chat == Chat.COMPONENTS && line.startsWith("\"") ? "{\"text\":" + line + "}" : line);
     }
 
     // players
 
+    /** Stands for the account. Before 1.7 this is only the name. */
     public Object profile(Object player) {
-        return call(this.playerProfile, player);
+        return this.playerProfile == null ? sourceName(player) : call(this.playerProfile, player);
     }
 
     public Object loginProfile(Object handler) {
@@ -306,12 +335,12 @@ public final class Game {
     }
 
     public String name(Object profile) {
-        return (String) call(this.profileName, profile);
+        return this.profileName == null ? (String) profile : (String) call(this.profileName, profile);
     }
 
     /** The id the game uses for this player too. Without an account, it is made from the name. */
     public UUID id(Object profile) {
-        Object id = call(this.profileId, profile);
+        Object id = this.profileId == null ? null : call(this.profileId, profile);
         if (id instanceof UUID) {
             return (UUID) id;
         }
@@ -326,8 +355,12 @@ public final class Game {
     }
 
     public void refuse(Object handler, String json, String plain) {
-        boolean text = this.refuse.getParameterTypes()[0] == String.class;
-        call(this.refuse, handler, text ? plain : text(json));
+        if (this.refuse.getParameterTypes()[0] != String.class) {
+            call(this.refuse, handler, text(json));
+        } else {
+            // an old client can't read more
+            call(this.refuse, handler, this.chat == Chat.COMPONENTS ? plain : plain.substring(0, Math.min(plain.length(), LONGEST_REASON)));
+        }
     }
 
     public int dimension(Object player) {
@@ -361,6 +394,38 @@ public final class Game {
             try {
                 return Class.forName(name.replace('/', '.'), false, this.loader);
             } catch (ClassNotFoundException e) {
+                missing = e;
+            }
+        }
+        throw missing;
+    }
+
+    private boolean exists(Names names, String key) {
+        try {
+            return type(names, key) != null;
+        } catch (ClassNotFoundException e) {
+            return false;
+        }
+    }
+
+    /** @return null if this version doesn't have it */
+    private static Field anyField(Names names, Class<?> owner, String key) {
+        for (String name : names.any(key)) {
+            try {
+                return accessible(owner.getDeclaredField(name));
+            } catch (NoSuchFieldException e) {
+                // the next one
+            }
+        }
+        return null;
+    }
+
+    private static Method either(Class<?> owner, Class<?>[] returns, Class<?>... parameters) throws NoSuchMethodException {
+        NoSuchMethodException missing = null;
+        for (Class<?> type : returns) {
+            try {
+                return find(owner, type, false, parameters);
+            } catch (NoSuchMethodException e) {
                 missing = e;
             }
         }

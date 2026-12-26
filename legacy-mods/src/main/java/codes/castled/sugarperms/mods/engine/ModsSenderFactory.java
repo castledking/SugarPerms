@@ -25,14 +25,19 @@
 
 package codes.castled.sugarperms.mods.engine;
 
+import codes.castled.sugarperms.ShortText;
 import codes.castled.sugarperms.mods.Game;
 import me.lucko.luckperms.common.locale.TranslationManager;
 import me.lucko.luckperms.common.sender.Sender;
 import me.lucko.luckperms.common.sender.SenderFactory;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.serializer.gson.GsonComponentSerializer;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.luckperms.api.util.Tristate;
 
+import java.util.Collections;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -40,6 +45,8 @@ import java.util.UUID;
 public class ModsSenderFactory extends SenderFactory<ModsPlugin, Object> {
     // 16 colours, and hover texts as they were before Minecraft 1.16
     private static final GsonComponentSerializer SERIALIZER = GsonComponentSerializer.builder().downsampleColors().emitLegacyHoverEvent().build();
+    /** More is cut off by the game before 1.6. */
+    static final int LONGEST_LINE = 119;
 
     private final Game game;
 
@@ -50,6 +57,24 @@ public class ModsSenderFactory extends SenderFactory<ModsPlugin, Object> {
 
     static String json(Component message) {
         return SERIALIZER.serialize(message);
+    }
+
+    /** One line in the form this version of the game takes, or more than one if it's too long. */
+    private List<String> lines(Component message, boolean toPlayer) {
+        if (this.game.chat() == Game.Chat.COMPONENTS) {
+            return Collections.singletonList(json(message));
+        }
+        if (!toPlayer) {
+            return Collections.singletonList(PlainTextComponentSerializer.plainText().serialize(message));
+        }
+        String text = LegacyComponentSerializer.legacySection().serialize(message);
+        return this.game.chat() == Game.Chat.SHORT ? ShortText.split(text, LONGEST_LINE) : Collections.singletonList(text);
+    }
+
+    private void send(Object source, List<String> lines) {
+        for (String line : lines) {
+            this.game.send(source, line);
+        }
     }
 
     private ModsPlayer player(Object source) {
@@ -76,16 +101,16 @@ public class ModsSenderFactory extends SenderFactory<ModsPlugin, Object> {
     protected void sendMessage(Object source, Component message) {
         ModsPlayer player = player(source);
         if (player == null) {
-            this.game.send(source, json(TranslationManager.render(message)));
+            send(source, lines(TranslationManager.render(message), false));
             return;
         }
         String language = this.game.locale(player.getEntity());
         Locale locale = language == null ? null : TranslationManager.parseLocale(language);
-        String json = json(TranslationManager.render(message, locale));
-        getPlugin().getBootstrap().getScheduler().executeSync(() -> this.game.send(player.getEntity(), json));
+        List<String> lines = lines(TranslationManager.render(message, locale), true);
+        getPlugin().getBootstrap().getScheduler().executeSync(() -> send(player.getEntity(), lines));
     }
 
-    /** The chat of 1.7 has no line breaks. */
+    /** Up to 1.7, the chat has no line breaks. */
     @Override
     protected boolean shouldSplitNewlines(Object source) {
         return true;

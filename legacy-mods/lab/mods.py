@@ -19,6 +19,11 @@ TIME_SET = r"commands\.time\.set"
 MODRINTH, CURSE = "https://cdn.modrinth.com/data/", "https://cursemaven.com/curse/maven/"
 # name: address, start of its SHA-256
 JARS = {
+    "alternate-current-1.3.2": (MODRINTH + "r0v8vy1s/versions/tkxzCZc9/alternate-current-mc1.3-1.9.0.jar", "e9cc3d768edce737"),
+    "alternate-current-1.4.7": (MODRINTH + "r0v8vy1s/versions/tIPaXPvI/alternate-current-mc1.4-1.9.0.jar", "7eb0a84f29065c33"),
+    "alternate-current-1.5.2": (MODRINTH + "r0v8vy1s/versions/2MVDVmEX/alternate-current-mc1.5-1.9.0.jar", "4b08f9a6088408b2"),
+    "alternate-current-1.6.4": (MODRINTH + "r0v8vy1s/versions/gr9Q8CGP/alternate-current-mc1.6-1.9.0.jar", "f798a1ab327f6500"),
+    "clearlag": (MODRINTH + "zUY503Ar/versions/QPdvv0MI/clearlag-2.1.0.1%2Bmc1.6.4-forge.jar", "11a9cbe95505005f"),
     "extracmds": (MODRINTH + "AijUldTH/versions/3A5xJ4k6/extracmds-1.1.5.jar", "236b3531e454e194"),
     "ftblib": (CURSE + "ftblib-237167/2985811/ftblib-237167-2985811.jar", "623fc574f0227fec"),
     "ftbutilities": (CURSE + "ftbu-237102/3157548/ftbu-237102-3157548.jar", "e458fe39aba9ba28"),
@@ -31,6 +36,7 @@ JARS = {
     "paradigm": (MODRINTH + "s4i32SJd/versions/kjG1X2WR/paradigm-12.0.7.jar", "c065cd410c610724"),
     "repair-1.12.2": (MODRINTH + "MalxXFS7/versions/t70dXHE4/repair-commands-1.0.3-legacy-fabric-1.12-1.12.2.jar", "c66d274e816d5311"),
     "repair-1.7.10": (MODRINTH + "MalxXFS7/versions/OA8LJ6kI/repair-commands-1.0.3-legacy-fabric-1.7-1.7.10.jar", "12d0eba31f1b8f9f"),
+    "swagwarps": (MODRINTH + "d0bDZhOO/versions/HsBmaUh6/swagwarps-1.7.0.7%2Bmc1.6.4-forge.jar", "8d679460d5ee953a"),
     "tpsethome-1.12.2": (MODRINTH + "t0oILrID/versions/GesIwMLB/tpsethome-forge-1.12.2-1.0.0.jar", "1a44a2afda4f4ece"),
     "tpsethome-1.7.10": (MODRINTH + "t0oILrID/versions/4V2dAQsy/tpsethome-forge-1.7.10-1.0.0.jar", "ef0202a11f1e4e51"),
     "yeths-tpa": (MODRINTH + "2eBnbq9r/versions/yi5RmMZ5/yeths-tpa-legacyfabric-1.7.2-1.13.2.jar", "6795e6078c85d904"),
@@ -164,6 +170,18 @@ def extracmds(lab):
     lab.command("/heal", "assets_extracmds.command.heal", "You have been healed|commands.extracmds.heal")
 
 
+def alternate_current(lab):
+    lab.command("/alternatecurrent", "alternate-current.command.alternatecurrent", "Alternate Current is currently")
+
+
+def clearlag(lab):
+    lab.command("/clearlag reload", "clearlag.command.clearlag", "ClearLag configuration reloaded")
+
+
+def swagwarps(lab):
+    lab.command("/setworldspawn", "swagwarps.command.setworldspawn", "commands.setworldspawn.success")
+
+
 def repair(lab):
     """Works on the item in the hand, and never says anything."""
     lab.found("repair_commands.command.repair")
@@ -227,6 +245,12 @@ CASES = [
     (legacy_fabric_api, ["lf-1.8.9", "lf-1.12.2"], ["probe", "lf-api-1.11.1"]),
     (legacy_fabric_api, ["lf-1.7.10"], ["probe", "lf-api-1.13.3"]),
     (legacy_fabric_api_on_ornithe, ["ornithe2-1.12.2"], ["probe", "lf-api-ornithe", "osl"]),
+    (alternate_current, ["ornithe-1.3.2"], ["alternate-current-1.3.2"]),
+    (alternate_current, ["ornithe-1.4.7"], ["alternate-current-1.4.7"]),
+    (alternate_current, ["ornithe-1.5.2"], ["alternate-current-1.5.2"]),
+    (alternate_current, ["ornithe-1.6.4"], ["alternate-current-1.6.4"]),
+    (clearlag, ["forge-1.6.4"], ["clearlag"]),
+    (swagwarps, ["forge-1.6.4"], ["swagwarps"]),
     (tpsethome, ["forge-1.7.10"], ["tpsethome-1.7.10"]),
     (tpsethome, ["forge-1.12.2"], ["tpsethome-1.12.2"]),
     (extracmds, ["forge-1.12.2"], ["extracmds"]),

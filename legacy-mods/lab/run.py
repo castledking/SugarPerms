@@ -22,6 +22,13 @@ CRASH = "Nobody can join|Encountered an unexpected exception|Uncaught exception 
 DENIED = "commands.generic.permission"
 # the client library knows protocol numbers by these names
 CLIENT = {"1.7.2": ["1.7", "4"], "1.7.10": ["1.7"], "1.8.9": ["1.8.8"], "1.8": ["1.8.8"]}
+# it doesn't know these, so there is another client for them
+PROTOCOL = {"1.3.2": 39, "1.4.2": 47, "1.4.4": 49, "1.4.5": 49, "1.4.6": 51, "1.4.7": 51,
+            "1.5": 60, "1.5.1": 60, "1.5.2": 61, "1.6.1": 73, "1.6.2": 74, "1.6.4": 78}
+# before 1.6 the server doesn't send the keys of messages but English
+ENGLISH = {r"commands.generic.permission": "You do not have permission", "commands.time.set": "Set the time to", "commands.time.usage": "/time <set",
+           "commands.weather.?": "Changing to clear weather", "commands.downfall.success": "Toggled downfall", "commands.message(.display)?": "You whisper to",
+           "commands.help.header": "Showing help page", "commands.deop.success": "De-opped"}
 
 
 def offline(name):
@@ -33,7 +40,7 @@ class Lines:
 
     def __init__(self, folder, name, args, env=None):
         self.name, self.all, self.queue = name, [], queue.Queue()
-        self.log = open(folder / f"{name}.log", "a", encoding="utf-8")
+        self.log = open(folder / f"lab-{name}.log", "a", encoding="utf-8") # old games write a server.log themselves
         self.p = subprocess.Popen(args, cwd=folder, text=True, encoding="utf-8", errors="replace", stdin=subprocess.PIPE,
                                   stdout=subprocess.PIPE, stderr=subprocess.STDOUT, env=env)
         threading.Thread(target=self.read, daemon=True).start()
@@ -78,6 +85,7 @@ class Lab:
         self.options, self.name = options, name
         self.kind, self.version = name.split("-", 1)
         self.minor = int(self.version.split(".")[1])
+        self.weather = ("/toggledownfall", r"commands\.downfall\.success") if self.minor == 3 else ("/weather clear", r"commands\.weather\.")
         base = Path(options.servers) / name
         self.folder = Path(tempfile.mkdtemp(prefix=f"mods-{name}-", dir=options.work))
         shutil.copytree(base, self.folder, copy_function=os.link, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.log"))
@@ -92,7 +100,7 @@ class Lab:
             f"use-native-transport={str(old).lower()}\n"
             f"server-ip=127.0.0.1\nserver-port={self.port}\nonline-mode=false\nallow-nether=true\nlevel-type=FLAT\ngenerate-structures=false\n"
             f"spawn-animals=false\nspawn-monsters=false\nspawn-npcs=false\nview-distance=3\nspawn-protection=0\ngamemode=0\n"
-            f"enable-rcon=true\nrcon.port={self.rcon_port}\nrcon.password=lab\nmax-tick-time=-1\nenable-command-block=true\n")
+            f"enable-rcon=true\nrcon.port={self.rcon_port}\nrcon.password=lab\nmax-tick-time=-1\nenable-command-block=true\nallow-flight=true\n")
         self.server = self.bots = None
         self.spam, self.passed = {}, []
 
@@ -107,7 +115,7 @@ class Lab:
         java = self.options.java
         memory = ["-Xmx900M", "-Xms256M", "-Dfile.encoding=UTF-8", "-Dfml.queryResult=confirm"]
         if self.kind == "forge":
-            return [java, *memory, "-jar", next(j for j in jars if j.startswith("forge")), "nogui"]
+            return [java, *memory, "-jar", next(j for j in jars if "forge" in j), "nogui"]
         if self.kind in ("lf", "lf2"):
             spec = json.loads((self.folder / "launch.json").read_text())
             return [java, *memory, "-Dfabric.gameJarPath=server.jar", "-cp", os.pathsep.join(spec["cp"]), spec["main"], "nogui"]
@@ -126,9 +134,20 @@ class Lab:
             self.server.write("stop")
             self.server.p.wait(30)
         assert any("Successfully enabled" in line for line in self.server.all), "SugarPerms didn't start"
-        env["NODE_PATH"] = self.options.node_modules
-        env["FORGE_MODS"] = ",".join(self.forge_mods())
-        self.bots = Lines(self.folder, "bots", ["node", str(HERE / "bots.js"), str(self.port), *CLIENT.get(self.version, [self.version])], env)
+        self.bots = self.players("bots")
+
+    def players(self, log):
+        env = {k: v for k, v in os.environ.items() if k != "JAVA_TOOL_OPTIONS"}
+        if self.version in PROTOCOL:
+            game = next(self.folder.glob("minecraft_server*.jar"), self.folder / "server.jar")
+            return Lines(self.folder, log, ["java", "-Xmx256M", "-cp", str(game), str(HERE / "OldBots.java"), str(game), str(self.port), str(PROTOCOL[self.version]), *(["forge"] if self.kind == "forge" else [])], env)
+        env.update(NODE_PATH=self.options.node_modules, FORGE_MODS=",".join(self.forge_mods()))
+        return Lines(self.folder, log, ["node", str(HERE / "bots.js"), str(self.port), *CLIENT.get(self.version, [self.version])], env)
+
+    def words(self, pattern):
+        for key, english in ENGLISH.items() if pattern and self.minor < 6 else ():
+            pattern = re.sub(key, english, pattern.replace("\\.", "."))
+        return pattern
 
     def forge_mods(self):
         """What a client has to claim to be let in."""
@@ -146,7 +165,7 @@ class Lab:
     def boot(self, env, never=None):
         # Ornithe for 1.7.2 to 1.11.2 has two versions of Log4j. The path of the folder decides which one is used,
         # and with the wrong one it never starts, also without this mod.
-        for attempt in range(8):
+        for attempt in range(30):
             self.server = Lines(self.folder, "server", self.launch(), env)
             try:
                 self.server.wait(r"Done \(", 150, never=never or "Uncaught exception in thread")
@@ -197,6 +216,7 @@ class Lab:
 
     def wait(self, name, expected, never=None, timeout=10.0):
         end = time.monotonic() + timeout
+        expected, never = self.words(expected), self.words(never)
         while True:
             event = json.loads(self.bots.wait(f'^{{"name":"{name}"', max(0.0, end - time.monotonic())))
             text = f"{event['type']} {event['text']}"
@@ -206,13 +226,13 @@ class Lab:
                 return text
 
     def pace(self, name, cost):
-        """The game kicks at 200. Each tick takes one off."""
+        """The game kicks at 200. Each tick takes one off, and it can lag for a second or two."""
         now = time.monotonic()
         level, since = self.spam.get(name, (0, now))
         level = max(0, level - (now - since) * 18)
-        if level + cost > 180:
-            time.sleep((level + cost - 180) / 18)
-            now, level = time.monotonic(), 180 - cost
+        if level + cost > 140:
+            time.sleep((level + cost - 140) / 18)
+            now, level = time.monotonic(), 140 - cost
         self.spam[name] = level + cost, now
 
     def join(self, name, expected="position "):
@@ -234,7 +254,7 @@ class Lab:
         self.bot("chat", name, command, "chat .*" + expected, never=DENIED)
 
     def denied(self, name, command):
-        self.bot("chat", name, command, "chat .*" + DENIED, never="commands.time.set|commands.weather|commands.message")
+        self.bot("chat", name, command, "chat .*" + DENIED, never="commands.time.set|commands.weather|commands.downfall.success|commands.message")
 
     def tab(self, name, text):
         return self.bot("tab", name, text, "^tab ").split()[1:]
@@ -289,9 +309,9 @@ class Lab:
 
     def first_start(self):
         self.start()
-        time_set, weather = r"commands\.time\.set", r"commands\.weather\."
+        time_set = r"commands\.time\.set"
         found = next(l for l in self.server.all + [self.server.wait("Found the permissions of", 20)] if "Found the permissions" in l)
-        assert int(re.search(r"of (\d+) commands", found)[1]) >= 40, found
+        assert int(re.search(r"of (\d+) commands", found)[1]) >= (40 if self.minor > 6 else 25), found
         for name in ("Alice", "Bob"):
             self.join(name)
         self.ok("players join")
@@ -302,7 +322,7 @@ class Lab:
         self.denied("Alice", "/time set 100")
         self.set("Alice", "minecraft.command.time", "true")
         self.allowed("Alice", "/time set 200", time_set)
-        self.denied("Alice", "/weather clear")
+        self.denied("Alice", self.weather[0])
         self.denied("Bob", "/time set 300")
         self.ok("a grant gives one command to one player, and no operator rights")
 
@@ -316,11 +336,11 @@ class Lab:
         self.allowed("Bob", "/time set 400", time_set)
         self.set("Bob", "minecraft.command.time", "false")
         self.denied("Bob", "/time set 400")
-        self.allowed("Bob", "/weather clear", weather)
+        self.allowed("Bob", *self.weather)
         self.ok("a denial binds operators, who keep everything else")
         if self.minor >= 8:
             self.denied("Bob", "/execute Bob ~ ~ ~ time set 500")
-            self.allowed("Bob", "/execute Bob ~ ~ ~ weather clear", weather)
+            self.allowed("Bob", "/execute Bob ~ ~ ~ weather clear", self.weather[1])
             self.ok("/execute doesn't get around a denial")
 
         self.console("lp group default permission set minecraft.command.tell false", "Set minecraft.command.tell")
@@ -343,9 +363,10 @@ class Lab:
         assert "/time" not in self.tab("Alice", "/ti") and "/time" not in self.tab("Bob", "/ti")
         self.set("Alice", "minecraft.command.time", "true")
         assert "/time" in self.tab("Alice", "/ti")
-        assert "commands.time.usage" in self.help("Alice")
+        usage = self.words("commands.time.usage")
+        assert usage in self.help("Alice")
         self.unset("Alice", "minecraft.command.time")
-        assert "commands.time.usage" not in self.help("Alice")
+        assert usage not in self.help("Alice")
         self.ok("tab completion and /help only show what a player may use")
 
         self.console("lp user Alice permission settemp minecraft.command.time true 3s", "Set minecraft.command.time to true for Alice")
@@ -370,9 +391,15 @@ class Lab:
         # Creative players don't have to stand in a portal for long.
         x, y, z = self.join("Carol").split()[1:]
         self.bot("quit", "Carol", expected="end ")
-        self.console(f"tp Alice {x} {int(y) + 5} {z}")
-        x, y, z = self.wait("Alice", f"position {x} {int(y) + 5} {z}").split()[1:]
-        self.console(f"setblock {x} {y} {z} portal")
+        height = int(y) + 5
+        if self.minor < 7: # has to stand on the ground, and 1.3 always protects the spawn
+            x, height = int(x) + 40, 4
+        self.console(f"tp Alice {x} {height} {z}")
+        x, y, z = self.wait("Alice", f"position {x} {height} {z}").split()[1:]
+        if self.minor < 7:
+            self.bot("portal", "Alice")
+        else:
+            self.console(f"setblock {x} {y} {z} portal")
         self.wait("Alice", "world -1", timeout=30)
         self.wait("Alice", "position ")
         self.allowed("Alice", "/time set 900", time_set)
@@ -383,7 +410,11 @@ class Lab:
         self.denied("Alice", "/time set 950")
         self.console("gamemode survival Alice")
         self.wait("Alice", "mode 0")
-        self.console("kill Alice" if self.minor >= 8 else "effect Alice 7 1 20")
+        if self.minor < 7:
+            self.set("Alice", "minecraft.command.kill", "true")
+            self.bot("chat", "Alice", "/kill")
+        else:
+            self.console("kill Alice" if self.minor > 7 else "effect Alice 7 1 20")
         self.wait("Alice", "world 0", timeout=20)
         self.wait("Alice", "position ")
         self.allowed("Alice", "/time set 950", time_set)
@@ -406,7 +437,7 @@ class Lab:
         self.ok("/lp answers over RCON")
         # A command block has the rights of an operator, but it isn't the console.
         self.bot("chat", "Bob", "/deop Bob", r"chat .*commands\.deop\.success")
-        self.denied("Bob", "/weather clear")
+        self.denied("Bob", self.weather[0])
         self.unset("Bob", "minecraft.command.time")
         self.ok("operators can still be removed")
 
@@ -414,8 +445,7 @@ class Lab:
         self.set("Alice", "minecraft.command.time", "true")
         # the same account again, while the first is still there
         self.bots.drain()
-        second = Lines(self.folder, "second", ["node", str(HERE / "bots.js"), str(self.port), *CLIENT.get(self.version, [self.version])],
-                       dict(os.environ, NODE_PATH=self.options.node_modules))
+        second = self.players("second")
         try:
             second.write(json.dumps({"do": "join", "name": "Alice"}))
             self.wait("Alice", "end ", timeout=35)
@@ -423,7 +453,7 @@ class Lab:
             time.sleep(0.5)
             second.drain()
             second.write(json.dumps({"do": "chat", "name": "Alice", "text": "/time set 1000"}))
-            second.wait(time_set, never=DENIED)
+            second.wait(self.words(time_set), never=self.words(DENIED))
         finally:
             second.p.stdin.close()
             second.p.wait(10)
@@ -451,26 +481,27 @@ class Lab:
             self.bots.write(json.dumps({"do": "chat", "name": name, "text": "/time set 1100"}))
         answers = {}
         while len(answers) < len(names):
-            event = json.loads(self.bots.wait('"type":"chat".*(commands.time.set|commands.generic.permission)', 15))
+            event = json.loads(self.bots.wait(self.words('"type":"chat".*(commands.time.set|commands.generic.permission)'), 15))
             # operators also see what others did, but nobody here is one
-            answers.setdefault(event["name"], time_set.replace("\\", "") in event["text"])
+            answers.setdefault(event["name"], bool(re.search(self.words(time_set), event["text"])))
         # someone without a saved id can't be looked up by name before the first join
         assert not any(answers[n] for n in names[1::2]), answers
         self.ok("twelve players at once get their own answers")
 
     def second_start(self):
         with open(self.folder / "config/luckperms/commands.properties", "a") as file:
-            file.write("command.weather=my.weather\ncommand.nothing=auto\n")
+            weather = self.weather[0].split()[0][1:]
+            file.write(f"command.{weather}=my.weather\ncommand.nothing=auto\n")
         self.start()
         self.join("Alice")
         self.allowed("Alice", "/time set 1200", r"commands\.time\.set")
         self.ok("permissions survive a restart")
         # commands.properties, as changed before this start
         assert any("commands.properties" in line and line.endswith(": nothing") for line in self.server.all), "no warning about /nothing"
-        self.set("Alice", "minecraft.command.weather", "true")
-        self.denied("Alice", "/weather clear")
+        self.set("Alice", f"minecraft.command.{weather}", "true")
+        self.denied("Alice", self.weather[0])
         self.set("Alice", "my.weather", "true")
-        self.allowed("Alice", "/weather clear", r"commands\.weather\.")
+        self.allowed("Alice", *self.weather)
         self.ok("own permissions for commands")
 
     def broken_start(self):
@@ -481,8 +512,7 @@ class Lab:
         try:
             self.boot({k: v for k, v in os.environ.items() if k != "JAVA_TOOL_OPTIONS"})
             assert any("Nobody can join" in line for line in self.server.all)
-            self.bots = Lines(self.folder, "bots", ["node", str(HERE / "bots.js"), str(self.port), *CLIENT.get(self.version, [self.version])],
-                              dict(os.environ, NODE_PATH=self.options.node_modules))
+            self.bots = self.players("bots")
             self.join("Alice", expected="end .*permissions of this server")
             self.server.write("stop")
             assert self.server.p.wait(30) == 0

@@ -25,10 +25,10 @@
 
 package codes.castled.sugarperms.mods.forge;
 
+import codes.castled.sugarperms.mods.Log;
 import net.minecraft.launchwrapper.ITweaker;
 import net.minecraft.launchwrapper.Launch;
 import net.minecraft.launchwrapper.LaunchClassLoader;
-import org.apache.logging.log4j.LogManager;
 import org.objectweb.asm.ClassReader;
 
 import java.io.File;
@@ -90,8 +90,8 @@ public final class ForgeTweaker implements ITweaker {
             return; // only for servers
         }
         if (loader.getResource("org/bukkit/Bukkit.class") != null) {
-            LogManager.getLogger("LuckPerms").error("This server runs Bukkit plugins too. "
-                    + "Put SugarPerms-Bukkit-Legacy into its plugins folder and remove this file from mods.");
+            Log.error("This server runs Bukkit plugins too. "
+                    + "Put SugarPerms-Bukkit-Legacy into its plugins folder and remove this file from mods.", null);
             return;
         }
         loader.addTransformerExclusion("codes.castled.sugarperms.");
@@ -101,7 +101,7 @@ public final class ForgeTweaker implements ITweaker {
         try {
             listAsMod(loader);
         } catch (Exception e) { // no reason to stop the server
-            LogManager.getLogger("LuckPerms").warn("Mods that look for LuckPerms won't find it", e);
+            Log.warn("Mods that look for LuckPerms won't find it", e);
         }
     }
 

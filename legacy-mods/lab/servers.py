@@ -11,7 +11,7 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
-FORGE = {"1.7.2": "1.7.2-10.12.2.1161-mc172", "1.7.10": "1.7.10-10.13.4.1614-1.7.10", "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.10.2": "1.10.2-12.18.3.2511", "1.12.2": "1.12.2-14.23.5.2859"}
+FORGE = {"1.6.4": "1.6.4-9.11.1.1345", "1.7.2": "1.7.2-10.12.2.1161-mc172", "1.7.10": "1.7.10-10.13.4.1614-1.7.10", "1.8.9": "1.8.9-11.15.1.2318-1.8.9", "1.10.2": "1.10.2-12.18.3.2511", "1.12.2": "1.12.2-14.23.5.2859"}
 FABRIC_LOADER = "0.20.1"
 ORNITHE_INSTALLER = "https://maven.ornithemc.net/releases/net/ornithemc/ornithe-installer/0.16.0/ornithe-installer-0.16.0.jar"
 ORNITHE = {"ornithe": ("fabric", "--intermediary-generation=1"), "ornithe2": ("fabric",), "quilt": ("quilt",)}

@@ -86,4 +86,38 @@ class LegacyTest {
         assertEquals("a -> b - 'c'...", BetaText.line("a \u2192 b \u2022 `c`\u2026"));
         assertEquals("", BetaText.line("\u23f5\u00a7"));
     }
+
+    @Test
+    void longLinesAreCutAtSpacesAndKeepTheirColour() {
+        String line = "\u00a7c\u00a7lred words " + String.join("", java.util.Collections.nCopies(40, "of text ")) + "\u00a7aend";
+        java.util.List<String> parts = ShortText.split(line, 119);
+        assertEquals(3, parts.size());
+        for (String part : parts) {
+            assertTrue(part.length() <= 119, part);
+            assertTrue(part.startsWith("\u00a7c\u00a7l"), part);
+        }
+        assertEquals(line.replaceAll("\u00a7.", ""), String.join(" ", parts).replaceAll("\u00a7.", ""));
+        assertEquals(java.util.Collections.singletonList("short"), ShortText.split("short", 119));
+    }
+
+    @Test
+    void aColourCodeIsNeverCutInHalf() {
+        for (int before = 1; before < 30; before++) {
+            String line = String.join("", java.util.Collections.nCopies(before, "x")) + "\u00a7a" + String.join("", java.util.Collections.nCopies(60, "y"));
+            StringBuilder all = new StringBuilder();
+            for (String part : ShortText.split(line, 20)) {
+                assertTrue(part.length() <= 20 && !part.endsWith("\u00a7"), part);
+                all.append(part.replaceAll("\u00a7.", ""));
+            }
+            assertEquals(line.replaceAll("\u00a7.", ""), all.toString());
+        }
+    }
+
+    @Test
+    void onlyAsManyWordsAsFit() {
+        java.util.List<String> words = java.util.Arrays.asList("aaaa", "bbbb", "cccc");
+        assertEquals(words, ShortText.fitting(words, 14));
+        assertEquals(words.subList(0, 2), ShortText.fitting(words, 13));
+        assertTrue(ShortText.fitting(java.util.Collections.<String>emptyList(), 5).isEmpty());
+    }
 }

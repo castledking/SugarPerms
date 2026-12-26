@@ -27,7 +27,6 @@ package codes.castled.sugarperms.mods;
 
 import me.lucko.luckperms.common.loader.JarInJarClassLoader;
 import me.lucko.luckperms.common.loader.LoaderBootstrap;
-import org.apache.logging.log4j.LogManager;
 
 /** Called by the patched game, see {@link Patches}. */
 public final class Hooks {
@@ -90,14 +89,14 @@ public final class Hooks {
             starting.onEnable();
             engine = starting;
         } catch (Throwable e) {
-            LogManager.getLogger("LuckPerms").error("SugarPerms didn't start. Nobody can join, because their permissions are unknown.", e);
+            Log.error("SugarPerms didn't start. Nobody can join, because their permissions are unknown.", e);
             return;
         }
         // Whatever is wrong with the APIs of other mods, the server has to go on.
         try {
             mods.provide(game.loader());
         } catch (Throwable e) {
-            LogManager.getLogger("LuckPerms").error("Unable to answer the permission API of other mods", e);
+            Log.error("Unable to answer the permission API of other mods", e);
         }
     }
 

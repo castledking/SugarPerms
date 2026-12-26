@@ -9,5 +9,5 @@
   "contact": {"sources": "https://github.com/castledking/SugarPerms"},
   "provides": ["luckperms"],
   "mixins": ["sugarperms-legacymods.mixins.json"],
-  "depends": {"fabricloader": ">=0.14.0", "java": ">=8", "minecraft": ">=1.7.2 <=1.12.2"}
+  "depends": {"fabricloader": ">=0.14.0", "java": ">=8", "minecraft": ">=1.3.2 <=1.12.2"}
 }

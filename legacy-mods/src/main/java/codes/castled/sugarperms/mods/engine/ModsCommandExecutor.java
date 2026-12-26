@@ -25,6 +25,7 @@
 
 package codes.castled.sugarperms.mods.engine;
 
+import codes.castled.sugarperms.ShortText;
 import codes.castled.sugarperms.mods.Game;
 import com.google.common.collect.ImmutableList;
 import me.lucko.luckperms.common.command.CommandManager;
@@ -76,7 +77,9 @@ public class ModsCommandExecutor extends CommandManager implements Game.Body {
 
     @Override
     public List<String> suggest(Object source, String[] args) {
-        return tabCompleteCommand(this.plugin.getSenderFactory().wrap(source), ArgumentTokenizer.TAB_COMPLETE.tokenizeInput(args));
+        List<String> found = tabCompleteCommand(this.plugin.getSenderFactory().wrap(source), ArgumentTokenizer.TAB_COMPLETE.tokenizeInput(args));
+        // Before 1.6, a longer answer disconnects the player.
+        return this.plugin.getBootstrap().getGame().chat() == Game.Chat.SHORT ? ShortText.fitting(found, ModsSenderFactory.LONGEST_LINE) : found;
     }
 
     @Override

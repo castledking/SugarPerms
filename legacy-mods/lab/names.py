@@ -17,14 +17,14 @@ HEADER = """\
 ORNITHE, LEGACY_FABRIC = "https://maven.ornithemc.net/releases/net/ornithemc/", "https://maven.legacyfabric.net/net/legacyfabric/"
 LEGACY_FABRIC_2 = "https://repo.legacyfabric.net/repository/legacyfabric/net/legacyfabric/v2/"
 FORGE = "https://maven.minecraftforge.net/de/oceanlabs/mcp/mcp/"
-# in the names of Ornithe's Feather mappings, which cover every version
+# in the names of Ornithe's Feather mappings, which cover every version. The first class that has the members counts.
 S = "net/minecraft/server/"
 CLASSES = {
     "command": S + "command/Command",
     "commands": S + "command/handler/CommandRegistry",
-    "entity": "net/minecraft/entity/Entity",
+    "entity": ("net/minecraft/entity/Entity", "net/minecraft/entity/mob/player/PlayerEntity"),
     "login": S + "network/handler/ServerLoginNetworkHandler",
-    "player": S + "entity/living/player/ServerPlayerEntity",
+    "player": (S + "entity/living/player/ServerPlayerEntity", S + "entity/mob/player/ServerPlayerEntity"),
     "players": S + "PlayerManager",
     "rcon": S + "Console",
     "serializer": "net/minecraft/text/Text$Serializer",
@@ -37,14 +37,17 @@ MEMBERS = {
     "entity.dimension": "dimension",
     "login.accept": "acceptLogin",
     "login.disconnect": "disconnect",
+    "login.name": "playerName",
     "players.add": "add",
     "players.deop": "removeOp",
     "players.op": "addOp",
     "players.remove": "remove",
     "players.respawn": "respawn",
     "server.stop": "shutdown",
+    "text.literal": "literal",
     "server.tick": "tick",
 }
+OPTIONAL = {"serializer", "text", "text.literal", "login.name"}  # before 1.6 chat is plain text, since 1.7 a player logs in with a profile
 
 
 class Tiny:
@@ -76,16 +79,19 @@ def feather(file):
     tiny = Tiny(file)
     mojang, named, ornithe = tiny.column("official", "serverOfficial"), tiny.column("named"), tiny.column("intermediary")
     original, result = {}, {}
-    for names, members in tiny.classes:
-        for key, name in CLASSES.items():
-            if names[named].replace("__", "$") != name:
-                continue
-            original[key], result[key] = names[mojang], names[ornithe]
-            for member, wanted in MEMBERS.items():
-                if member.split(".")[0] == key:
-                    [(descriptor, found)] = [(d, n) for d, n in members if n[named] == wanted]
-                    original[member] = found[mojang], tiny.descriptor(descriptor, mojang)
-                    result[member] = found[ornithe]
+    classes = {names[named].replace("__", "$"): (names, {n[named]: (d, n) for d, n in reversed(members)}) for names, members in tiny.classes}
+    for key, candidates in CLASSES.items():
+        wanted = {member: name for member, name in MEMBERS.items() if member.split(".")[0] == key}
+        for candidate in [candidates] if isinstance(candidates, str) else candidates:
+            names, members = classes.get(candidate, (None, {}))
+            if names and all(name in members or member in OPTIONAL for member, name in wanted.items()):
+                original[key], result[key] = names[mojang], names[ornithe]
+                for member, name in wanted.items():
+                    if name in members:
+                        descriptor, found = members[name]
+                        original[member] = found[mojang], tiny.descriptor(descriptor, mojang)
+                        result[member] = found[ornithe]
+                break
     return original, result
 
 
@@ -94,7 +100,7 @@ def intermediary(file, original):
     mojang, column = tiny.column("official", "server", "serverOfficial"), tiny.column("intermediary")
     classes = {names[mojang]: (names, members) for names, members in tiny.classes}
     result = {key: classes[original[key]][0][column] for key in CLASSES if original.get(key) in classes}
-    for member in MEMBERS:
+    for member in original.keys() & MEMBERS.keys():
         name, descriptor = original[member]
         for d, names in classes[original[member.split(".")[0]]][1]:
             if names[mojang] == name and tiny.descriptor(d, mojang) == descriptor:
@@ -109,7 +115,7 @@ def forge(file, original):
     fields = {p[1]: p[2] for p in lines if p[0] == "FD:"}
     methods = {(p[1], p[2]): p[3] for p in lines if p[0] == "MD:"}
     result = {key: classes.get(original[key], original[key]) for key in CLASSES if key in original}
-    for member in MEMBERS:
+    for member in original.keys() & MEMBERS.keys():
         name, descriptor = original[member]
         path = f"{original[member.split('.')[0]]}/{name}"
         found = methods.get((path, descriptor)) if descriptor.startswith("(") else fields.get(path)
@@ -156,11 +162,12 @@ def main():
         for version, rows in zip(versions, pool.map(one, versions)):
             for namespace, row in rows.items():
                 for key in {**CLASSES, **MEMBERS}:
-                    if key not in row:
+                    if key not in row and key not in OPTIONAL:
                         print(f"{namespace} has no {key} in {version}", file=sys.stderr)
-                    elif row[key] not in table.setdefault(namespace, {}).setdefault(key, []):
+                    elif key in row and row[key] not in table.setdefault(namespace, {}).setdefault(key, []):
                         table[namespace][key].append(row[key])
-    print(HEADER.format(versions[0], versions[-1]))
+    ordered = sorted(versions, key=lambda version: [int(part) for part in version.split(".")])
+    print(HEADER.format(ordered[0], ordered[-1]))
     for namespace, keys in table.items():
         for key in sorted(keys):
             if key != "server":  # has the same name everywhere

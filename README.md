@@ -5,7 +5,7 @@
 SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. Its experimental additions are for old servers:
 
 * **Beta 1.7.3**: Babric, and Bukkit servers such as Project Poseidon, UberBukkit and CraftBukkit
-* **1.7.2 to 1.12.2**: Forge, Legacy Fabric, Ornithe and Quilt
+* **1.3.2 to 1.12.2**: Legacy Fabric, Ornithe and Quilt, and Forge from 1.6.4
 
 Use the [compatibility matrix](docs/compatibility.md) to see what has been tried on real servers. The original [LuckPerms README](UPSTREAM.md), [MIT license](LICENSE.txt), upstream Git history and `net.luckperms.api` packages are preserved. Please report distribution issues [here](https://github.com/castledking/SugarPerms/issues).
 
@@ -55,7 +55,7 @@ Everyone keeps their access until you set a node to false. The [matrix](docs/com
 
 **Beta identity matters.** A player who can sign in under someone else's name can use their name-based permissions. Keep unverified servers isolated from authenticated databases. See [identity and migration](docs/compatibility.md#identity-and-migration) before assigning privileges.
 
-## Forge, Legacy Fabric, Ornithe and Quilt, 1.7.2 to 1.12.2
+## Forge, Legacy Fabric, Ornithe and Quilt, 1.3.2 to 1.12.2
 
 1. Put the SugarPerms Legacy-Mods jar in the `mods/` folder of the **server**. One jar works for all of these loaders and versions. Players don't need it. Keep the Java version that your server has.
 2. Start the server and run `lp info` in the console. Configuration and the default H2 database live in `config/luckperms/`.
@@ -71,6 +71,8 @@ The permission is `minecraft.command.<name>`, or `<mod id>.command.<name>` for a
 Mods that ask Forge's permission API, the Fabric Permissions API, the one of Legacy Fabric API or LuckPerms itself get their answers from SugarPerms. The [matrix](docs/compatibility.md#forge-legacy-fabric-ornithe-and-quilt) lists what was tried.
 
 This mod stays off on servers that also run Bukkit plugins.
+
+**Before 1.7** the game only knows players by their names. Someone who can sign in under another name gets the permissions that belong to it, just like operator rights there.
 
 ## Modern servers
 

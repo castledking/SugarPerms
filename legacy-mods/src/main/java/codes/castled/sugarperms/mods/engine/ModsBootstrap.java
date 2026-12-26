@@ -27,11 +27,13 @@ package codes.castled.sugarperms.mods.engine;
 
 import codes.castled.sugarperms.mods.Game;
 import codes.castled.sugarperms.mods.Hooks;
+import codes.castled.sugarperms.mods.Log;
 import com.google.common.collect.ImmutableList;
 import me.lucko.luckperms.common.plugin.bootstrap.BootstrappedWithLoader;
 import me.lucko.luckperms.common.plugin.bootstrap.LuckPermsBootstrap;
 import me.lucko.luckperms.common.plugin.classpath.ClassPathAppender;
 import me.lucko.luckperms.common.plugin.classpath.JarInJarClassPathAppender;
+import me.lucko.luckperms.common.plugin.logging.JavaPluginLogger;
 import me.lucko.luckperms.common.plugin.logging.Log4jPluginLogger;
 import me.lucko.luckperms.common.plugin.logging.PluginLogger;
 import net.luckperms.api.platform.Platform;
@@ -54,7 +56,7 @@ import java.util.stream.Collectors;
 /** Bootstrap for servers with Forge, Fabric or Quilt before Minecraft 1.13. */
 public class ModsBootstrap implements LuckPermsBootstrap, BootstrappedWithLoader, Hooks.Engine {
     private final Game game;
-    private final PluginLogger logger = new Log4jPluginLogger(LogManager.getLogger("LuckPerms"));
+    private final PluginLogger logger = Log.isLog4j() ? Log4j.logger() : new JavaPluginLogger(Log.java());
     private final ModsSchedulerAdapter schedulerAdapter;
     private final ClassPathAppender classPathAppender;
     private final ModsPlugin plugin;
@@ -74,6 +76,13 @@ public class ModsBootstrap implements LuckPermsBootstrap, BootstrappedWithLoader
 
     public Game getGame() {
         return this.game;
+    }
+
+    /** Only loaded if there is Log4j. */
+    private static final class Log4j {
+        private static PluginLogger logger() {
+            return new Log4jPluginLogger(LogManager.getLogger("LuckPerms"));
+        }
     }
 
     // provide adapters

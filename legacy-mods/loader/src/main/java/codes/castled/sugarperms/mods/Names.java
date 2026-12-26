@@ -61,13 +61,17 @@ public final class Names {
                 return names;
             }
         }
-        throw new IllegalStateException("SugarPerms supports Minecraft 1.7.2 to 1.12.2 on Ornithe and Legacy Fabric. "
+        throw new IllegalStateException("SugarPerms supports Minecraft 1.3.2 to 1.12.2 on Ornithe and Legacy Fabric. "
                 + "This is another version, or another loader.");
     }
 
     private boolean exist(ClassLoader loader) {
         for (String key : MARKERS) {
-            if (loader.getResource(all(key)[0] + ".class") == null) {
+            boolean found = false;
+            for (String name : all(key)) {
+                found |= loader.getResource(name + ".class") != null;
+            }
+            if (!found) {
                 return false;
             }
         }
@@ -86,11 +90,17 @@ public final class Names {
 
     /** Every name this had in the supported versions. */
     public String[] all(String key) {
-        String value = this.table.getProperty(this.namespace + "." + key);
-        if (value == null) {
+        String[] names = any(key);
+        if (names.length == 0) {
             throw new IllegalArgumentException(this.namespace + " has no name for " + key);
         }
-        return value.split("\\|");
+        return names;
+    }
+
+    /** As above, for something that not every loader has. */
+    public String[] any(String key) {
+        String value = this.table.getProperty(this.namespace + "." + key);
+        return value == null ? new String[0] : value.split("\\|");
     }
 
     public boolean is(String key, String name) {
