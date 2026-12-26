@@ -14,7 +14,9 @@ SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.co
 - **Beta 1.7.3**: Babric, Project Poseidon, UberBukkit and CraftBukkit
 - **Beta 1.7.3 to 1.12.2**: Ornithe and Quilt, with Legacy Fabric from 1.3.2 and Forge from 1.6.4, all with one jar
 
-A separate Bukkit build keeps the LuckPerms API and plugin identity for modern servers including Sugarcane.
+- **1.7.10 to 1.12.2**: Paper on Java 8
+
+The Bukkit build keeps the LuckPerms API and plugin identity, and also runs on modern servers including Sugarcane.
 
 > **In development.** No files have been released on Modrinth yet. The compatibility matrix lists the combinations tested so far.
 

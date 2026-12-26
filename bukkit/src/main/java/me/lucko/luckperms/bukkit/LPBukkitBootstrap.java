@@ -163,8 +163,8 @@ public class LPBukkitBootstrap implements LuckPermsBootstrap, LoaderBootstrap, B
             logger.severe("Your server version is not compatible with this build of LuckPerms. :(");
             logger.severe("");
             logger.severe("If your server is running 1.8, please update to 1.8.8 or higher.");
-            logger.severe("If your server is running 1.7.10, please download the Bukkit-Legacy version of LuckPerms from here:");
-            logger.severe("==> https://luckperms.net/download");
+            logger.severe("If your server is running 1.7.10, please use the Bukkit-Legacy version of SugarPerms:");
+            logger.severe("==> https://github.com/castledking/SugarPerms");
             logger.severe("----------------------------------------------------------------------");
             getServer().getPluginManager().disablePlugin(this.loader);
             return;

@@ -1,6 +1,6 @@
 {
   "title": "SugarPerms",
-  "description": "A LuckPerms fork for old Minecraft servers, Beta 1.7.3 to 1.12.2: Forge, Legacy Fabric, Ornithe, Quilt, Babric and Beta Bukkit. Groups, temporary permissions and a permission for every command.",
+  "description": "A LuckPerms fork for old Minecraft servers, Beta 1.7.3 to 1.12.2: Forge, Legacy Fabric, Ornithe, Quilt, Babric and Bukkit. Groups, temporary permissions and a permission for every command.",
   "categories": [
     "management",
     "utility"

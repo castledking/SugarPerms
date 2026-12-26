@@ -1,11 +1,12 @@
-"""Install servers for run.py. See README.md.
+"""Install servers for run.py and paper.py. See README.md.
 
 servers.py --java <java 8> <folder> <name>..., where a name is one of
-forge-<version>, ornithe-<version> (first generation of names), ornithe2-<version>, quilt-<version>, lf-<version> and
+paper-<version>, forge-<version>, ornithe-<version> (first generation of names), ornithe2-<version>, quilt-<version>, lf-<version> and
 lf2-<version> (second generation of names, which its installer doesn't offer)
 """
 import argparse
 import json
+import shutil
 import subprocess
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
@@ -36,6 +37,13 @@ def forge(java, downloads, folder, version):
     build = FORGE[version]
     installer = get(f"https://maven.minecraftforge.net/net/minecraftforge/forge/{build}/forge-{build}-installer.jar", downloads / f"forge-{version}.jar")
     subprocess.run([java, "-jar", installer.resolve(), "--installServer"], cwd=folder, check=True, capture_output=True, timeout=300)
+
+
+def paper(java, downloads, folder, version):
+    """Its file downloads Mojang's server and changes it."""
+    build = get(f"https://fill.papermc.io/v3/projects/paper/versions/{version}/builds/latest")["downloads"]["server:default"]
+    shutil.copy(get(build["url"], downloads / build["name"]), folder / "paper.jar")
+    subprocess.run([java, "-Dpaperclip.patchonly=true", "-jar", "paper.jar"], cwd=folder, check=True, capture_output=True, timeout=300)
 
 
 def ornithe(java, installer, folder, version, loader, *options):
@@ -98,6 +106,8 @@ def main():
         folder.mkdir(parents=True, exist_ok=True)
         if kind == "forge":
             forge(options.java, downloads, folder, version)
+        elif kind == "paper":
+            paper(options.java, downloads, folder, version)
         elif kind in ("lf", "lf2"):
             legacy_fabric(downloads, folder, version, kind == "lf2")
         else:

@@ -6,6 +6,12 @@ repositories {
     maven { url 'https://repo.papermc.io/repository/maven-public/' }
 }
 
+// Old Minecraft servers run on Java 8
+tasks.named('compileJava') {
+    options.release = 8
+    options.compilerArgs += '-Xlint:-options'
+}
+
 dependencies {
     compileOnly 'com.destroystokyo.paper:paper-api:1.15.2-R0.1-SNAPSHOT'
 

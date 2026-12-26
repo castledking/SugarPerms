@@ -81,6 +81,8 @@ class Lines:
 
 class Lab:
     uses_rcon = True
+    mods = "mods"
+    aliases = "tell", "msg", "w"
 
     def __init__(self, options, name):
         self.options, self.name = options, name
@@ -91,9 +93,9 @@ class Lab:
         self.folder = Path(tempfile.mkdtemp(prefix=f"mods-{name}-", dir=options.work))
         shutil.copytree(base, self.folder, copy_function=os.link, dirs_exist_ok=True, ignore=shutil.ignore_patterns("*.log"))
         shutil.copy(options.eula, self.folder / "eula.txt")
-        (self.folder / "mods").mkdir(exist_ok=True)
+        (self.folder / self.mods).mkdir(exist_ok=True)
         for mod in [options.mod, *options.extra]:
-            shutil.copy(mod, self.folder / "mods")
+            shutil.copy(mod, self.folder / self.mods)
         self.port, self.rcon_port = self.free(), self.free()
         # The native network code of Minecraft 1.8 to 1.10.2 doesn't work with Java 17 and newer, also without this mod.
         old = "1.8." in subprocess.run([options.java, "-version"], capture_output=True, text=True).stderr
@@ -312,8 +314,7 @@ class Lab:
     def first_start(self):
         self.start()
         time_set = r"commands\.time\.set"
-        found = next(l for l in self.server.all + [self.server.wait("Found the permissions of", 20)] if "Found the permissions" in l)
-        assert int(re.search(r"of (\d+) commands", found)[1]) >= (40 if self.minor > 6 else 25), found
+        self.finds_commands()
         for name in ("Alice", "Bob"):
             self.join(name)
         self.ok("players join")
@@ -346,10 +347,10 @@ class Lab:
             self.ok("/execute doesn't get around a denial")
 
         self.console("lp group default permission set minecraft.command.tell false", "Set minecraft.command.tell")
-        for alias in ("tell", "msg", "w"):
+        for alias in self.aliases:
             self.denied("Alice", f"/{alias} Bob hello")
         self.console("lp group default permission unset minecraft.command.tell", "Unset minecraft.command.tell")
-        self.allowed("Alice", "/w Bob hello", r"commands\.message\.display")
+        self.allowed("Alice", f"/{alias} Bob hello", r"commands\.message\.display")
         self.ok("aliases and groups")
 
         self.console("lp creategroup builder", "builder was successfully created")
@@ -380,6 +381,10 @@ class Lab:
         self.contexts(time_set)
         self.commands()
         self.identity(time_set)
+
+    def finds_commands(self):
+        found = next(l for l in self.server.all + [self.server.wait("Found the permissions of", 20)] if "Found the permissions" in l)
+        assert int(re.search(r"of (\d+) commands", found)[1]) >= (40 if self.minor > 6 else 25), found
 
     def contexts(self, time_set):
         self.set("Alice", "minecraft.command.time", "true", "gamemode=creative")

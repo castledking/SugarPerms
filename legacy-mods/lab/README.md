@@ -1,6 +1,6 @@
 # Lab for old mod loaders
 
-Real servers for Forge, Legacy Fabric, Ornithe and Quilt, Minecraft Beta 1.7.3 to 1.12.2, with real protocol clients. Each server runs in its own disposable folder on a loopback port and needs about 1 GB of memory. Use a disposable host.
+Real servers for Forge, Legacy Fabric, Ornithe and Quilt, Minecraft Beta 1.7.3 to 1.12.2, and for Paper since 1.7.10, with real protocol clients. Each server runs in its own disposable folder on a loopback port and needs about 1 GB of memory. Use a disposable host.
 
 You need Python 3.10, Node.js with `minecraft-protocol`, a Java 8 JDK, a JDK for Java 21 or newer as `java`, the built jar and an `eula.txt` that you have accepted.
 
@@ -21,6 +21,8 @@ python3 legacy-mods/lab/run.py $OPTIONS forge-1.12.2 ornithe2-1.8.9 lf-1.7.10
 Minecraft before 1.7 has its own client in `OldBots.java`. Packets of these versions don't say how long they are, so it lets the code in the server's jar read them.
 
 `mods.py` takes the same options and `--mods <folder>`, where it keeps the mods that it downloads. It checks the permission APIs of Forge, Fabric and Legacy Fabric with the small mod in `probe/`, and the commands of real mods. `--gp3d <folder>` adds the builds of GriefPrevention3D for old Fabric versions. Without a name of a check or a server it runs everything, which needs `forge-1.6.4`, `forge-1.7.10`, `forge-1.10.2`, `forge-1.12.2`, `lf-1.7.2`, `lf-1.7.10`, `lf-1.8.9`, `lf-1.10.2`, `lf-1.12.2`, `ornithe-1.3.2`, `ornithe-1.4.7`, `ornithe-1.5.2`, `ornithe-1.6.4`, `ornithe-1.7.10`, `ornithe2-b1.7.3`, `ornithe2-1.8.9`, `ornithe2-1.12.2` and `quilt-1.12.2`. GriefPrevention3D also needs `ornithe-b1.7.3`, `quilt-b1.7.3`, `ornithe2-1.7.10` and `quilt-1.7.10`.
+
+`paper.py` takes the same options, with the Bukkit or the Bukkit-Legacy jar as `--mod`, and runs the checks of `run.py` on `paper-1.7.10`, `paper-1.8.8`, `paper-1.9.4`, `paper-1.10.2`, `paper-1.11.2` and `paper-1.12.2`. The plugin in `probe/bukkit/` shows what others see through Bukkit: defaults, child permissions, attachments and broadcasts.
 
 GitHub runs all of this for each push to `main` and once a week, if the owner of the repository accepted the [EULA](https://aka.ms/MinecraftEULA) and set the variable `MINECRAFT_EULA` to `true`. Without it, the job is skipped.
 

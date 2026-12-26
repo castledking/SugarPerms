@@ -6,6 +6,7 @@ SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.co
 
 * **Beta 1.7.3**: Babric, and Bukkit servers such as Project Poseidon, UberBukkit and CraftBukkit
 * **Beta 1.7.3 to 1.12.2**: Ornithe and Quilt, with Legacy Fabric from 1.3.2 and Forge from 1.6.4
+* **1.7.10 to 1.12.2**: Paper, also on Java 8
 
 Use the [compatibility matrix](docs/compatibility.md) to see what has been tried on real servers. The original [LuckPerms README](UPSTREAM.md), [MIT license](LICENSE.txt), upstream Git history and `net.luckperms.api` packages are preserved. Please report distribution issues [here](https://github.com/castledking/SugarPerms/issues).
 
@@ -76,9 +77,9 @@ This mod stays off on servers that also run Bukkit plugins.
 
 **Before 1.7** the game only knows players by their names. Someone who can sign in under another name gets the permissions that belong to it, just like operator rights there.
 
-## Modern servers
+## Bukkit since 1.7.10
 
-Choose the Bukkit jar for Sugarcane and compatible modern servers. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. The separate Bukkit Legacy artifact follows upstream's target. It isn't the one for Beta.
+Choose the Bukkit jar for Sugarcane and for Paper since 1.8.8. Paper 1.7.10 needs Bukkit-Legacy. Both also run on Java 8, unlike those of LuckPerms. The [matrix](docs/compatibility.md#old-bukkit-servers) lists the versions that were tried. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. Neither is the one for [Beta](#poseidon-uberbukkit-and-craftbukkit).
 
 ## Build
 

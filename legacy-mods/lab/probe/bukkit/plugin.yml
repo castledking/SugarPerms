@@ -1,0 +1,29 @@
+name: Probe
+version: 1
+main: BukkitProbe
+commands:
+  check:
+    description: Says what the server answers about a permission
+  attach:
+    description: Adds a permission as a plugin would, or takes it back
+  shout:
+    description: Sends something to everyone with a permission
+  guarded:
+    description: For operators
+    permission: lab.guarded
+    aliases: [secured]
+  open:
+    description: For everyone
+    permission: lab.open
+permissions:
+  lab.guarded:
+    default: op
+  lab.open:
+    default: true
+  lab.never:
+    default: false
+  lab.parent:
+    default: false
+    children:
+      lab.child: true
+      lab.notchild: false
