@@ -1,0 +1,9 @@
+name: Permissions
+# What plugins see. They take 3 and up for another API.
+version: 2.7.4
+description: SugarPerms ${bridgeVersion} for plugins that ask the old Permissions plugin
+website: https://github.com/castledking/SugarPerms
+main: com.nijikokun.bukkit.Permissions.Permissions
+depend: [LuckPerms]
+# Most of these plugins don't name it as a dependency and look for it once, when they start
+load: STARTUP

@@ -64,6 +64,7 @@ import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.permissions.Permission;
 import org.bukkit.permissions.PermissionDefault;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.bukkit.plugin.ServicePriority;
 import org.bukkit.plugin.java.JavaPlugin;
@@ -152,6 +153,13 @@ public class LPBukkitPlugin extends AbstractLuckPermsPlugin {
         if (mode == LegacyIdentity.Mode.AUTO && !this.bootstrap.getServer().getOnlineMode()) {
             getLogger().warn("This server doesn't verify logins, so permissions belong to names, not accounts. " +
                     "Don't share this database with a server that does.");
+        }
+        for (Plugin other : this.bootstrap.getServer().getPluginManager().getPlugins()) {
+            String description = other.getDescription().getDescription();
+            if (other.getDescription().getName().equals("Permissions") && (description == null || !description.startsWith("SugarPerms"))) {
+                getLogger().warn("The old Permissions plugin is installed, so plugins that ask it don't follow SugarPerms. " +
+                        "Replace its jar with the PermissionsBridge-Beta jar of SugarPerms.");
+            }
         }
 
         this.connectionListener = new BetaConnectionListener(this);

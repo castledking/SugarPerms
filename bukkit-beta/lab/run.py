@@ -98,13 +98,11 @@ class Lab:
         for extra in (options.gp3d, options.sugartab):
             if extra:
                 shutil.copy(extra, plugins)
-        classes = self.folder / "lab"
-        subprocess.run([options.javac, "--release", "8", "-nowarn", "-Xlint:-options", "-proc:none", "-cp", server, "-d", classes, HERE / "Lab.java"],
-                       check=True, capture_output=True)
-        with zipfile.ZipFile(plugins / "Lab.jar", "w") as jar:
-            jar.write(HERE / "plugin.yml", "plugin.yml")
-            for file in classes.iterdir():
-                jar.write(file, file.name)
+        self.compile("Lab", (HERE / "plugin.yml").read_text(), server)
+        if Lab.old_plugins in checks:
+            shutil.copy(options.bridge, plugins)
+            self.compile("OldLab", "name: OldLab\nmain: OldLab\nversion: '1'\ncommands:\n  old: {description: Ask the old plugin}\n",
+                         f"{server}{os.pathsep}{options.bridge}")
         if options.sugartab:
             (plugins / "SugarTabBeta").mkdir()
             (plugins / "SugarTabBeta/commands.txt").write_text("auto\nstsync SugarTabBeta *\nopen Lab *\n")
@@ -115,6 +113,15 @@ class Lab:
             f"server-ip=127.0.0.1\nserver-port={self.port}\nonline-mode=false\nallow-nether=true\n"
             "spawn-animals=false\nspawn-monsters=false\nview-distance=3\nspawn-protection=0\n")
         self.server, self.players = None, []
+
+    def compile(self, name, description, classpath):
+        classes = self.folder / name
+        subprocess.run([self.options.javac, "--release", "8", "-nowarn", "-Xlint:-options", "-proc:none", "-cp", classpath, "-d", classes, HERE / f"{name}.java"],
+                       check=True, capture_output=True)
+        with zipfile.ZipFile(self.folder / f"plugins/{name}.jar", "w") as jar:
+            jar.writestr("plugin.yml", description)
+            for file in classes.iterdir():
+                jar.write(file, file.name)
 
     def commands(self, *lines):
         (self.folder / "plugins/LuckPerms/commands.properties").write_text("synthetic-command-permissions=true\n" + "\n".join(lines) + "\n")
@@ -317,6 +324,116 @@ class Lab:
         self.step("nobody gets in without a database")
         self.stop()
 
+    def old(self, player, question, answer):
+        """Ask through the old Permissions plugin until the answer is right."""
+        end = time.monotonic() + 6
+        while True:
+            line = player.send(f"/old {question}", "OLD .*;").strip()
+            if line.endswith(f" = {answer};"):
+                return
+            assert time.monotonic() < end, f"wanted {answer!r}, got {line}"
+            time.sleep(0.2)
+
+    def old_plugins(self):
+        """The bridge for plugins from before Bukkit had permissions."""
+        self.start()
+        self.server.wait("OLD found 2.7.4 enabled=true static=true", 90)
+        self.server.wait(r"Done \(", 90)
+        a, b = self.join("Maple"), self.join("Birch")
+        a.wait("SPAWN", 30)
+        b.wait("SPAWN", 30)
+
+        self.old(a, "has lab.member", "true")
+        self.old(a, "has lab.guarded", "false")
+        self.old(a, "has lab.unknown", "false")
+        self.lp("user Maple permission set lab.guarded true", "Set lab.guarded to true")
+        self.old(a, "has lab.guarded", "true")
+        self.old(b, "has lab.guarded", "false")
+        for user, answer in ("Maple", "true"), ("maple", "true"), ("Birch", "false"), ("Nobody", "false"), ("-", "false"):
+            self.old(b, f"has world {user} lab.guarded", answer)
+            self.old(b, f"permission - {user} lab.guarded", answer)
+        self.lp("user Maple permission set lab.member false", "Set lab.member to false")
+        self.server.send("op Maple", OP)
+        self.old(a, "has lab.unknown", "true")
+        self.old(a, "has lab.member", "false")
+        for world in "world", "world_nether":
+            self.old(a, f"has {world} Maple lab.unknown", "true")
+            self.old(a, f"has {world} Maple lab.member", "false")
+        self.server.send("deop Maple", DEOP)
+        self.old(a, "has lab.unknown", "false")
+        self.old(a, "has world_nether Maple lab.unknown", "false")
+        self.step("old plugins get the same answers, operators and denials included")
+
+        self.lp("user Maple permission set lab.nether true world=world_nether", "Set lab.nether to true")
+        self.old(b, "has world_nether Maple lab.nether", "true")
+        for world in "world", "-", "nowhere":
+            self.old(b, f"has {world} Maple lab.nether", "false")
+        a.send("/travel", "LAB now in world_nether")
+        self.old(a, "has lab.nether", "true")
+        self.old(b, "has world Maple lab.nether", "false")
+        self.old(b, "has - Maple lab.nether", "true")
+        a.send("/travel", "LAB now in world$")
+        self.step("in every world")
+
+        self.lp("creategroup visitors 10", "visitors was successfully created")
+        self.lp("user Birch parent add visitors", "now inherits permissions from visitors")
+        self.old(b, "getGroup world Birch", "visitors")
+        self.old(b, "getPrimaryGroup world_nether Birch", "visitors")
+        self.old(b, "getGroups Birch", "visitors,default")
+        self.old(b, "getGroup Maple", "default")
+        self.old(b, "getGroup world Nobody", "null")
+        self.old(b, "getGroups world Nobody", "")
+        for group, both, single in ("visitors", "true", "true"), ("Default", "true", "false"), ("nobody", "false", "false"), ("-", "false", "false"):
+            self.old(b, f"inGroup world Birch {group}", both)
+            self.old(b, f"inGroup Birch {group}", both)
+            self.old(b, f"inSingleGroup world Birch {group}", single)
+        self.lp('group visitors meta setprefix 5 "&a[V&l]"', "set")
+        self.lp("group visitors meta setsuffix 5 !", "set")
+        self.old(b, "getGroupPrefix world Visitors", "$a[V&l]")
+        self.old(b, "getGroupPrefix visitors", "$a[V&l]")
+        self.old(b, "getGroupSuffix world visitors", "!")
+        self.old(b, "getUserPrefix world Birch", "$a[V&l]")
+        self.old(b, "getGroupPrefix default", "")
+        self.old(b, "getGroupPrefix nobody", "null")
+        self.step("groups and prefixes")
+
+        self.lp("group visitors meta set homes 3", "homes")
+        self.old(b, "getGroupPermissionInteger world visitors homes", "3")
+        self.old(b, "getPermissionInteger world Birch homes", "3")
+        self.old(b, "getUserPermissionInteger world Birch homes", "-1")
+        self.old(b, "getPermissionInteger world Maple homes", "-1")
+        self.lp("user Birch meta set homes 5", "homes")
+        self.old(b, "getUserPermissionInteger world Birch homes", "5")
+        self.old(b, "getUserPermissionDouble Birch homes", "5.0")
+        self.old(b, "getPermissionString world Birch homes", "5")
+        self.old(b, "getGroupPermissionString world visitors prefix", "&a[V&l]")
+        self.old(b, "getUserPermissionString world Birch prefix", "")
+        self.lp('user Birch meta setprefix 7 "[B]" world=world_nether', "set")
+        self.old(b, "getUserPermissionString world_nether Birch prefix", "[B]")
+        self.old(b, "getUserPermissionString world Birch prefix", "")
+        self.old(b, "getPermissionString world_nether Birch prefix", "[B]")
+        self.old(b, "getPermissionBoolean world Birch homes", "false")
+        self.old(b, "canGroupBuild world visitors", "true")
+        self.old(b, "canUserBuild world Birch", "true")
+        self.lp("group visitors meta set build false", "build")
+        self.old(b, "canGroupBuild world visitors", "false")
+        self.old(b, "canUserBuild world Birch", "false")
+        self.old(b, "canGroupBuild world default", "true")
+        self.step("values from the old files")
+
+        self.old(b, "addUserPermission world Birch lab.guarded", "null")
+        self.server.wait("A plugin called addUserPermission, which does nothing")
+        self.old(b, "has lab.guarded", "false")
+        for world, answer in ("world", "true"), ("nowhere", "false"), ("-", "false"):
+            self.old(b, f"checkWorld {world}", answer)
+        self.server.send("reload")
+        time.sleep(3)
+        self.old(a, "has lab.guarded", "true")
+        self.old(a, "has lab.member", "false")
+        self.old(b, "getGroup world Birch", "visitors")
+        self.step("nothing changes data, and a reload with players online")
+        self.stop()
+
     def listed(self, player, command="/stsync 1"):
         """The commands SugarTab gets, or its next update without a command."""
         if command:
@@ -382,11 +499,13 @@ def main():
     parser.add_argument("--client-java", default=os.environ.get("JAVA_HOME", "/usr"), help="JDK 17 or newer")
     parser.add_argument("--gp3d", help="GriefPrevention3D-Poseidon jar")
     parser.add_argument("--sugartab", help="sugartab-beta-server jar")
+    parser.add_argument("--jobs", type=int, default=8, help="how many servers run at once")
     parser.add_argument("--work", help="where to put the disposable folders")
     options = parser.parse_args()
     options.java = str(Path(options.client_java) / "bin/java")
     options.javac = str(Path(options.client_java) / "bin/javac")
     options.plugin = max((ROOT / "bukkit-beta/loader/build/libs").glob("LuckPerms-Bukkit-Beta-*.jar"), key=os.path.getmtime)
+    options.bridge = max((ROOT / "bukkit-beta/permissions-bridge/build/libs").glob("SugarPerms-PermissionsBridge-Beta-*.jar"), key=os.path.getmtime)
     os.environ.pop("JAVA_TOOL_OPTIONS", None)
     classes = tempfile.mkdtemp(prefix="sugarperms-client-", dir=options.work)
     subprocess.run([options.javac, "--release", "17", "-cp", options.named, "-d", classes, ROOT / "babric/lab/Player.java"], check=True)
@@ -395,7 +514,14 @@ def main():
     for server in options.servers:
         labs.append(Lab(options, (Lab.first, Lab.second), *server.split("=")))
         labs.append(Lab(options, (Lab.no_database,), *server.split("=")))
-    threads = [threading.Thread(target=lambda lab=lab: results.append(lab.run())) for lab in labs]
+        labs.append(Lab(options, (Lab.old_plugins,), *server.split("=")))
+    jobs = threading.Semaphore(options.jobs)
+
+    def run(lab):
+        with jobs:
+            results.append(lab.run())
+
+    threads = [threading.Thread(target=run, args=(lab,)) for lab in labs]
     for thread in threads:
         thread.start()
     for thread in threads:
@@ -403,4 +529,5 @@ def main():
     raise SystemExit(0 if len(results) == len(labs) and all(results) else 1)
 
 
-main()
+if __name__ == "__main__":
+    main()

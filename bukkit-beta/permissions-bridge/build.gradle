@@ -1,0 +1,34 @@
+// A plugin named "Permissions" for Beta plugins which ask the old plugin of that name.
+repositories {
+    exclusiveContent {
+        forRepository {
+            ivy {
+                url = 'https://github.com/retromcorg/Project-Poseidon/releases/download'
+                patternLayout { artifact '[revision]/[module]-[revision].[ext]' }
+                metadataSources { artifact() }
+            }
+        }
+        filter { includeModule('com.legacyminecraft.poseidon', 'poseidon-craftbukkit') }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.compilerArgs += '-Xlint:-options'
+}
+
+dependencies {
+    compileOnly 'com.legacyminecraft.poseidon:poseidon-craftbukkit:1.1.12-261108-0541-6943873'
+    compileOnly project(':api')
+}
+
+processResources {
+    inputs.property('bridgeVersion', project.ext.fullVersion)
+    filesMatching('plugin.yml') {
+        expand 'bridgeVersion': project.ext.fullVersion
+    }
+}
+
+jar {
+    archiveFileName = "SugarPerms-PermissionsBridge-Beta-${project.ext.fullVersion}.jar"
+}

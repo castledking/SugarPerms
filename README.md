@@ -50,7 +50,11 @@ command.home=auto
 command.*=auto
 ```
 
-Everyone keeps their access until you set a node to false. The [matrix](docs/compatibility.md#beta-bukkit) lists what was tried and what isn't supported.
+Everyone keeps their access until you set a node to false.
+
+Most Beta plugins, such as Essentials, WorldEdit and LWC, ask the old Permissions plugin instead of Bukkit. Remove `Permissions.jar` and put the SugarPerms PermissionsBridge-Beta jar in `plugins/` next to SugarPerms. Then they follow it too. Your old groups aren't imported.
+
+The [matrix](docs/compatibility.md#beta-bukkit) lists what was tried and what isn't supported.
 
 ### Player identity
 

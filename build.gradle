@@ -77,6 +77,7 @@ tasks.register('sugarPermsDistribution', Sync) {
         dependsOn "${path}:shadowJar"
         from({ component.tasks.named('shadowJar').get().archiveFile })
     }
+    from(project(':bukkit-beta:permissions-bridge').tasks.named('jar'))
     rename '^LuckPerms-', 'SugarPerms-'
     from 'LICENSE.txt'
 }
