@@ -16,6 +16,7 @@ env:
 
 jobs:
   build-gradle:
+    if: github.repository == 'LuckPerms/LuckPerms'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository

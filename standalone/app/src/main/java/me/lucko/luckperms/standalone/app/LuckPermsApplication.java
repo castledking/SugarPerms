@@ -110,6 +110,15 @@ public class LuckPermsApplication implements AutoCloseable {
         return this.running;
     }
 
+    /** Embedders can supply a dedicated data directory and online identity snapshots. */
+    public java.nio.file.Path dataDirectory() {
+        return java.nio.file.Paths.get("data").toAbsolutePath();
+    }
+
+    public java.util.Map<java.util.UUID, String> onlineUsers() {
+        return java.util.Collections.emptyMap();
+    }
+
     // called before start()
     public void setApi(LuckPerms luckPermsApi) {
         this.luckPermsApi = luckPermsApi;

@@ -39,10 +39,8 @@ import me.lucko.luckperms.standalone.app.LuckPermsApplication;
 import net.luckperms.api.platform.Platform;
 
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.time.Instant;
 import java.util.Collection;
-import java.util.Collections;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -175,7 +173,7 @@ public class LPStandaloneBootstrap implements LuckPermsBootstrap, LoaderBootstra
 
     @Override
     public Path getDataDirectory() {
-        return Paths.get("data").toAbsolutePath();
+        return this.loader.dataDirectory();
     }
 
     @Override
@@ -185,32 +183,33 @@ public class LPStandaloneBootstrap implements LuckPermsBootstrap, LoaderBootstra
 
     @Override
     public Optional<UUID> lookupUniqueId(String username) {
-        return Optional.empty();
+        return this.loader.onlineUsers().entrySet().stream()
+                .filter(e -> e.getValue().equalsIgnoreCase(username)).map(java.util.Map.Entry::getKey).findFirst();
     }
 
     @Override
     public Optional<String> lookupUsername(UUID uniqueId) {
-        return Optional.empty();
+        return Optional.ofNullable(this.loader.onlineUsers().get(uniqueId));
     }
 
     @Override
     public int getPlayerCount() {
-        return 0;
+        return this.loader.onlineUsers().size();
     }
 
     @Override
     public Collection<String> getPlayerList() {
-        return Collections.emptyList();
+        return this.loader.onlineUsers().values();
     }
 
     @Override
     public Collection<UUID> getOnlinePlayers() {
-        return Collections.emptyList();
+        return this.loader.onlineUsers().keySet();
     }
 
     @Override
     public boolean isPlayerOnline(UUID uniqueId) {
-       return false;
+        return this.loader.onlineUsers().containsKey(uniqueId);
     }
 
 }

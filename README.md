@@ -1,59 +1,44 @@
-![](https://raw.githubusercontent.com/LuckPerms/branding/master/banner/banner.png "Banner")
-# LuckPerms
-[![Build Status](https://ci.lucko.me/job/LuckPerms/badge/icon)](https://ci.lucko.me/job/LuckPerms/)
-[![javadoc](https://javadoc.io/badge2/net.luckperms/api/javadoc.svg)](https://javadoc.io/doc/net.luckperms/api)
-[![Maven Central](https://img.shields.io/maven-metadata/v/https/repo1.maven.org/maven2/net/luckperms/api/maven-metadata.xml.svg?label=maven%20central&colorB=brightgreen)](https://search.maven.org/artifact/net.luckperms/api)
-[![Discord](https://img.shields.io/discord/241667244927483904.svg?label=discord&logo=discord)](https://discord.gg/luckperms)
+# SugarPerms
 
-LuckPerms is a permissions plugin for Minecraft servers. It allows server admins to control what features players can use by creating groups and assigning permissions.
+SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. The first experimental platform is **Babric Beta 1.7.3**.
 
-The latest downloads, wiki & other useful links can be found on the project homepage at [luckperms.net](https://luckperms.net/).
+Use the [compatibility matrix](docs/compatibility.md) to see what has been tried on real servers. The original [LuckPerms README](UPSTREAM.md), [MIT license](LICENSE.txt), upstream Git history and `net.luckperms.api` packages are preserved. Please report distribution issues [here](https://github.com/castledking/SugarPerms/issues).
 
-It is:
+## Try the Beta server
 
-* **fast** - written with performance and scalability in mind.
-* **reliable** - trusted by thousands of server admins, and the largest of server networks.
-* **easy to use** - setup permissions using commands, directly in config files, or using the web editor.
-* **flexible** - supports a variety of data storage options, and works on lots of different server types.
-* **extensive** - a plethora of customization options and settings which can be changed to suit your server.
-* **free** - available for download and usage at no cost, and permissively licensed so it can remain free forever.
+1. Use a private test world with Babric's **server** intermediary for Beta 1.7.3 and Fabric Loader 0.19.3. Use Java 17 for the base mod or Java 21 with RetroCommands 0.8.4.
+2. Put the SugarPerms Babric jar in `mods/`. Remove other LuckPerms or Fabric Permissions API providers first. Allow the usual LuckPerms library downloads on first boot.
+3. Run `lp info` in the **server console**. Configuration and the default H2 database live in `config/sugarperms/`. The dedicated server owns the terminal.
+4. For per-command restrictions, install [RetroCommands 0.8.4 for Babric](https://modrinth.com/mod/retrocommands/version/uqzfitdL). Edit `config/sugarperms/commands.properties` and restart.
 
-For more information, see the wiki article on [Why LuckPerms?](https://luckperms.net/wiki/Why-LuckPerms)
-
-## Building
-LuckPerms uses Gradle to handle dependencies & building.
-
-#### Requirements
-* Java 21 JDK or newer
-* Git
-
-#### Compiling from source
-```sh
-git clone https://github.com/LuckPerms/LuckPerms.git
-cd LuckPerms/
-./gradlew build
+```properties
+synthetic-command-permissions=true
+command.whoami=auto
+command.msg=chat.private
 ```
 
-You can find the output jars in the `loader/build/libs` or `build/libs` directories.
+After Maple has joined, try these console commands.
 
-## Tests
-There are some automated tests which run during each build.
+```text
+lp user Maple permission set retrocommands.command.whoami false
+lp user Maple permission set chat.private false
+lp user Maple permission unset chat.private
+```
 
-* Unit tests are defined in [`common/src/test`](https://github.com/LuckPerms/LuckPerms/tree/master/common/src/test)
-* Integration tests are defined in [`standalone/src/test`](https://github.com/LuckPerms/LuckPerms/tree/master/standalone/src/test).
+The second command blocks the registered redirects `/tell` and `/w` too. The third restores the native fallback. Existing operator and command requirements always apply. Only explicitly configured canonical roots participate. Use `/stsync 2` with [SugarTab](https://github.com/castledking/SugarTab) to subscribe to visible labels for one minute.
 
-## Contributing
-#### Pull Requests
-If you make any changes or improvements to the plugin which you think would be beneficial to others, please consider making a pull request to merge your changes back into the upstream project. (especially if your changes are bug fixes!)
+**Beta identity matters.** A player who can sign in under someone else's name can use their name-based permissions. Keep unverified servers isolated from authenticated databases. See [identity and migration](docs/compatibility.md#identity-and-migration) before assigning privileges.
 
-LuckPerms loosely follows the [Google Java Style Guide](https://google.github.io/styleguide/javaguide.html). Generally, try to copy the style of code found in the class you're editing. 
+## Modern servers
 
-#### Project Layout
-The project is split up into a few separate modules.
+Choose the Bukkit jar for Sugarcane and compatible modern servers. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. The separate Bukkit Legacy artifact follows upstream's target and has no Beta Bukkit support claim.
 
-* **API** - The public, semantically versioned API used by other plugins wishing to integrate with and retrieve data from LuckPerms. This module (for the most part) does not contain any implementation itself, and is provided by the plugin.
-* **Common** - The common module contains most of the code which implements the respective LuckPerms plugins. This abstract module reduces duplicated code throughout the project.
-* **Bukkit, BungeeCord, Fabric, Forge, Nukkit, Sponge & Velocity** - Each use the common module to implement plugins on the respective server platforms.
+## Build
 
-## License
-LuckPerms is licensed under the permissive MIT license. Please see [`LICENSE.txt`](https://github.com/LuckPerms/LuckPerms/blob/master/LICENSE.txt) for more info.
+Use JDK 25 and a full checkout including the upstream v5.5 tag.
+
+```sh
+./gradlew --configure-on-demand :common:test :standalone:test :babric:test :babric:shadowJar :bukkit:loader:shadowJar :bukkit-legacy:loader:shadowJar sugarPermsDistribution
+```
+
+Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request. A weekly run merges upstream master into an ephemeral checkout and tests the result. Maintainers decide when to promote a tested merge to main. [Real-server lab instructions](babric/lab/README.md) cover testing beyond compilation.

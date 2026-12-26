@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "sugarperms",
+  "name": "SugarPerms",
+  "version": "0.1.0-alpha.1",
+  "environment": "server",
+  "license": "MIT",
+  "contact": {"sources": "https://github.com/castledking/SugarPerms"},
+  "mixins": ["sugarperms.mixins.json"],
+  "depends": {"fabricloader": ">=0.19.3", "java": ">=17", "minecraft": "1.0.0-beta.7.3"},
+  "breaks": {"luckperms": "*", "fabric-permissions-api-v0": "*"}
+}

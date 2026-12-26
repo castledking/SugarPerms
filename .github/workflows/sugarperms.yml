@@ -1,0 +1,38 @@
+name: SugarPerms
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+  schedule:
+    - cron: '27 10 * * 1'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Test a merge of current upstream in the weekly checkout
+        if: github.event_name == 'schedule'
+        run: |
+          git fetch --no-tags https://github.com/LuckPerms/LuckPerms.git master
+          git -c user.name=SugarPerms -c user.email=ci@users.noreply.github.com merge --no-edit --no-ff FETCH_HEAD
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check permissions and build separate distributions
+        run: ./gradlew --configure-on-demand :common:test :standalone:test :babric:test :babric:shadowJar :bukkit:loader:shadowJar :bukkit-legacy:loader:shadowJar sugarPermsDistribution
+      - uses: actions/upload-artifact@v4
+        if: github.event_name != 'schedule'
+        with:
+          name: SugarPerms-${{ github.sha }}
+          path: build/sugarperms/
+          if-no-files-found: error
