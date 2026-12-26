@@ -9,7 +9,7 @@
 | Babric with RetroAPI standalone 0.5.7 | Same dispatcher interface, version-gated | Boot only. RetroAPI requires a matching modded client and rejected the vanilla test client |
 | Babric with GP3D 19.3.9 | Separate test, GP3D canonical command operation and staff permission lookup | Two clients, explicit claimslist denial including an alias, second player retained access, restart |
 | Beta Fabric Permissions API subset | Source adapter for player checks, options, defaults and registration | Unit tests plus live permission checks through the RetroCommands and GP3D adapters |
-| SugarTab Beta | Optional chat label snapshots with live replacements, capped at eight 90-character lines | Server wire behavior tested. Updated Beta clients compiled. Full live graphical test pending |
+| SugarTab Beta | Optional chat label snapshots with live replacements, capped at eight 90-character lines | Real Babric and Ornithe Beta clients connected to Babric with RetroCommands. Both removed and restored whoami in an open list on denial and reset |
 | Sugarcane 26.4.1 | Upstream Bukkit/Folia, SugarTab 1.12.2 Ornithe, ViaVersion 5.13.3 snapshot, ViaBackwards 5.13.2, ViaRewind installed | Connected real client. A non-op's open list updated on live LP grant and explicit denial. Alias, plugin hiding, region-owned arguments, descriptions, op/deop, items and parse errors passed |
 | Bukkit Legacy | Unmodified upstream platform | Built only |
 | Poseidon 1.1.12 | API inspection found permission attachments and player UUID methods | No SugarPerms plugin yet. Requires verification of account provenance and permission refresh semantics |
