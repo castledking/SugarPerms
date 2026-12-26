@@ -13,6 +13,7 @@
 | Sugarcane 26.4.1 | Upstream Bukkit/Folia, SugarTab 1.12.2 Ornithe, ViaVersion 5.13.3 snapshot, ViaBackwards 5.13.2, ViaRewind installed | Connected real client. A non-op's open list updated on live LP grant and explicit denial. Alias, plugin hiding, region-owned arguments, descriptions, op/deop, items and parse errors passed |
 | Bukkit Legacy on Paper 1.7.10, 1.8.8, 1.9.4, 1.10.2, 1.11.2 and 1.12.2 | Upstream platform, compiled for Java 8, with a repair for the chat of 1.7.10. Tried on 8 everywhere, and on 17 with 1.7.10 | Real servers with up to twelve simultaneous protocol clients: grants, denials, fallbacks, operators, `/execute`, groups, wildcards, tab completion, `/help`, temporary grants, world, dimension and game mode contexts, respawn, `/lp` for players, the same account twice, H2 restart. For another plugin: its commands, defaults, child permissions, attachments and broadcasts |
 | Bukkit on Paper 1.8.8, 1.9.4, 1.10.2, 1.11.2 and 1.12.2 | Upstream platform, compiled for Java 8 | Same checks on Java 8 |
+| Bukkit on Paper 1.13.2, 1.16.5 (Java 8) and 1.21.11 (Java 21) | Same jar | Start, console, H2 restart. No players |
 | Project Poseidon 1.1.12 | Beta Bukkit plugin, Java 8 or newer. Tried on 8, 11 and 17 | Two simultaneous protocol 14 clients: grants, denials, defaults, child permissions, broadcasts, groups, wildcards, world context, temporary grants, attachments, operators on and off, synthetic command permissions, H2 restart, `/reload`, refusal without a database |
 | Project Poseidon V2 2.0.0-rc-5 | Same jar, Java 25 | Same checks |
 | UberBukkit 2.0.2 | Same jar, Java 8 or newer. Tried on 8 and 17 | Same checks, protocol 14 clients only |
@@ -87,7 +88,7 @@ One jar for the dedicated servers of Minecraft 1.3.2 to 1.12.2, on Forge from 1.
 * **Chat on 1.7.10.** Spigot and Paper for 1.7.10 let 1.8 clients in, and their chat packet has a constructor for that. The adventure-platform library, also in its current version 4.4.1, takes it for the one of 1.19. Players then see no answer to `/lp`, and nothing says why. On these servers SugarPerms sends the text through Spigot itself.
 * **RCON.** `/lp` works there, but its answer gets lost, as with LuckPerms.
 * **Which jar.** 1.7.10 needs Bukkit-Legacy, which brings the libraries that such old servers lack. The Bukkit jar turns itself off there and says so. From 1.8.8 to 1.12.2 both work.
-* **Unverified.** CraftBukkit and Spigot of these versions, everything before 1.7.10, Paper 1.13 to 1.21, Vault, proxies and other plugins.
+* **Unverified.** CraftBukkit and Spigot of these versions, everything before 1.7.10, players on Paper 1.13 to 1.21, Vault, proxies and other plugins.
 
 ## Java 8
 
