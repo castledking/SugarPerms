@@ -26,6 +26,12 @@ tasks.withType(JavaCompile).configureEach {
     options.compilerArgs += '-proc:none'
 }
 test { useJUnitPlatform() }
+processResources {
+    inputs.property('engineVersion', project.ext.fullVersion)
+    filesMatching('fabric.mod.json') {
+        expand engineVersion: project.ext.fullVersion
+    }
+}
 evaluationDependsOn(':standalone')
 shadowJar {
     archiveFileName = "SugarPerms-Babric-b1.7.3-${project.ext.fullVersion}.jar"

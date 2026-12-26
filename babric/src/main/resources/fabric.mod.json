@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "sugarperms",
   "name": "SugarPerms",
-  "version": "0.1.0-alpha.1",
+  "version": "0.1.0-alpha.1+lp.${engineVersion}",
   "environment": "server",
   "license": "MIT",
   "contact": {"sources": "https://github.com/castledking/SugarPerms"},
