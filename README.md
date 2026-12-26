@@ -31,7 +31,7 @@ The second command blocks the registered redirects `/tell` and `/w` too. The thi
 
 ### Poseidon, UberBukkit and CraftBukkit
 
-1. Run the server on **Java 11 or newer** (Poseidon V2 needs 25). On Java 8 the plugin refuses to load and says so.
+1. Any Java version from 8 works, so keep the one your server has (Poseidon V2 needs 25).
 2. Put the SugarPerms Bukkit-Beta jar in `plugins/`, without another permission manager. Start the server and run `lp info` in the console.
 3. Configuration and the default H2 database live in `plugins/LuckPerms/`. Plugins see ordinary Bukkit permissions.
 4. Many Beta plugins have commands without a permission. `plugins/LuckPerms/commands.properties` can add one, so that you can take a command away from someone. Restart after editing it.

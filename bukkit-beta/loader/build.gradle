@@ -15,8 +15,7 @@ repositories {
     }
 }
 
-// Many Beta servers run Java 8. The entry point has to load there to say that it needs Java 11.
-java { disableAutoTargetJvm() }
+// Many Beta servers run Java 8.
 tasks.withType(JavaCompile).configureEach {
     options.release = 8
     options.compilerArgs += '-Xlint:-options'

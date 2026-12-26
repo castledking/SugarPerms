@@ -29,7 +29,7 @@ import me.lucko.luckperms.common.loader.JarInJarClassLoader;
 import me.lucko.luckperms.common.loader.LoaderBootstrap;
 import org.bukkit.plugin.java.JavaPlugin;
 
-/** Entry point on Beta 1.7.3 servers. Compiled for Java 8, everything behind it needs Java 11. */
+/** Entry point on Beta 1.7.3 servers. */
 public class BetaLoaderPlugin extends JavaPlugin {
     private static final String JAR_NAME = "luckperms-bukkitbeta.jarinjar";
     private static final String BOOTSTRAP_CLASS = "me.lucko.luckperms.bukkit.LPBukkitBootstrap";
@@ -37,10 +37,6 @@ public class BetaLoaderPlugin extends JavaPlugin {
     private final LoaderBootstrap plugin;
 
     public BetaLoaderPlugin() {
-        if (Double.parseDouble(System.getProperty("java.specification.version")) < 11) {
-            throw new UnsupportedOperationException("SugarPerms needs Java 11 or newer. This server runs Java "
-                    + System.getProperty("java.version") + ".");
-        }
         JarInJarClassLoader loader = new JarInJarClassLoader(getClass().getClassLoader(), JAR_NAME);
         this.plugin = loader.instantiatePlugin(BOOTSTRAP_CLASS, JavaPlugin.class, this);
     }

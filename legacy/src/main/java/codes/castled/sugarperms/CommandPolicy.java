@@ -27,6 +27,7 @@ package codes.castled.sugarperms;
 
 import java.io.IOException;
 import java.io.Reader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -46,7 +47,7 @@ public final class CommandPolicy {
      */
     public CommandPolicy(Path file, String example, boolean wildcard) throws IOException {
         if (Files.notExists(file)) {
-            Files.writeString(file, example, StandardOpenOption.CREATE_NEW);
+            Files.write(file, example.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE_NEW);
         }
         try (Reader reader = Files.newBufferedReader(file)) {
             settings.load(reader);
@@ -54,7 +55,7 @@ public final class CommandPolicy {
         for (String key : settings.stringPropertyNames()) {
             String value = settings.getProperty(key).trim();
             settings.setProperty(key, value);
-            if (key.equals(SWITCH) && Set.of("true", "false").contains(value)) continue;
+            if (key.equals(SWITCH) && (value.equals("true") || value.equals("false"))) continue;
             if (wildcard && key.equals(PREFIX + "*") && value.equals("auto")) continue;
             if (!key.matches("command[.][a-z0-9_-]+") || !value.matches("[a-z0-9_][a-z0-9_.-]*"))
                 throw new IOException("Invalid command policy entry " + key);

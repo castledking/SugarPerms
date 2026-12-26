@@ -81,7 +81,7 @@ public final class LegacyIdentity {
     }
 
     private static UUID named(String prefix, String name) {
-        if (name == null || name.isBlank()) throw new IllegalArgumentException("Empty player name");
+        if (name == null || name.trim().isEmpty()) throw new IllegalArgumentException("Empty player name");
         return UUID.nameUUIDFromBytes((prefix + name).getBytes(StandardCharsets.UTF_8));
     }
 }

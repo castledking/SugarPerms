@@ -90,7 +90,6 @@ class Process:
 class Lab:
     def __init__(self, options, checks, name, java, server):
         self.name, self.java, self.options, self.checks = name, str(Path(java) / "bin/java"), options, checks
-        self.java8 = 'JAVA_VERSION="1.8' in (Path(java) / "release").read_text()
         self.folder = Path(tempfile.mkdtemp(prefix=f"sugarperms-{name}-", dir=options.work))
         shutil.copy(server, self.folder / "server.jar")
         plugins = self.folder / "plugins"
@@ -149,14 +148,6 @@ class Lab:
 
     def lp(self, command, expected):
         self.server.send("lp " + command, expected)
-
-    def old_java(self):
-        """The server has to say why the plugin doesn't work, and keep running."""
-        self.start()
-        self.server.wait("needs Java 11 or newer", 90)
-        self.server.wait(r"Done \(", 90)
-        self.stop()
-        self.step("clear message on Java 8")
 
     def first(self):
         self.commands("command.open=auto", "command.guarded=auto", "command.nothere=auto")
@@ -367,15 +358,11 @@ class Lab:
     def run(self):
         start = time.monotonic()
         try:
-            if self.java8:
-                self.old_java()
-            else:
-                for check in self.checks:
-                    check(self)
+            for check in self.checks:
+                check(self)
             log = (self.folder / "server.log").read_text(errors="replace")
             problems = [x for x in log.splitlines()
-                        if re.search(r"^\s+at .*(luckperms|sugarperms)|Exception.*(luckperms|sugarperms)", x) and "UnsupportedOperationException" not in x
-                        and "BetaLoaderPlugin.<init>" not in x]
+                        if re.search(r"^\s+at .*(luckperms|sugarperms)|Exception.*(luckperms|sugarperms)", x)]
             if Lab.no_database not in self.checks:
                 assert not problems, problems[:5]
             self.step(f"PASS in {time.monotonic() - start:.0f}s, {self.folder}")
@@ -390,7 +377,7 @@ class Lab:
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("servers", nargs="+", help="name=java home=server jar, only checks the refusal on Java 8")
+    parser.add_argument("servers", nargs="+", help="name=java home=server jar")
     parser.add_argument("--named", required=True, help="Feather-named Beta server, only for the test client")
     parser.add_argument("--client-java", default=os.environ.get("JAVA_HOME", "/usr"), help="JDK 17 or newer")
     parser.add_argument("--gp3d", help="GriefPrevention3D-Poseidon jar")
@@ -399,7 +386,7 @@ def main():
     options = parser.parse_args()
     options.java = str(Path(options.client_java) / "bin/java")
     options.javac = str(Path(options.client_java) / "bin/javac")
-    options.plugin = next((ROOT / "bukkit-beta/loader/build/libs").glob("LuckPerms-Bukkit-Beta-*.jar"))
+    options.plugin = max((ROOT / "bukkit-beta/loader/build/libs").glob("LuckPerms-Bukkit-Beta-*.jar"), key=os.path.getmtime)
     os.environ.pop("JAVA_TOOL_OPTIONS", None)
     classes = tempfile.mkdtemp(prefix="sugarperms-client-", dir=options.work)
     subprocess.run([options.javac, "--release", "17", "-cp", options.named, "-d", classes, ROOT / "babric/lab/Player.java"], check=True)
@@ -407,8 +394,7 @@ def main():
     labs, results = [], []
     for server in options.servers:
         labs.append(Lab(options, (Lab.first, Lab.second), *server.split("=")))
-        if not labs[-1].java8:
-            labs.append(Lab(options, (Lab.no_database,), *server.split("=")))
+        labs.append(Lab(options, (Lab.no_database,), *server.split("=")))
     threads = [threading.Thread(target=lambda lab=lab: results.append(lab.run())) for lab in labs]
     for thread in threads:
         thread.start()

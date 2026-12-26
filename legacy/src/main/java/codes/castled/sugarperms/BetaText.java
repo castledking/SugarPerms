@@ -25,6 +25,7 @@
 
 package codes.castled.sugarperms;
 
+import java.util.HashMap;
 import java.util.Map;
 
 /** Makes modern chat text readable on a Beta client, which only knows 16 colours and a small font. */
@@ -37,9 +38,13 @@ public final class BetaText {
             + "\u00ef\u00ee\u00ec\u00c4\u00c5\u00c9\u00e6\u00c6\u00f4\u00f6\u00f2\u00fb\u00f9\u00ff\u00d6\u00dc\u00f8"
             + "\u00a3\u00d8\u00d7\u0192\u00e1\u00ed\u00f3\u00fa\u00f1\u00d1\u00aa\u00ba\u00bf\u00ae\u00ac\u00bd\u00bc"
             + "\u00a1\u00ab\u00bb";
-    private static final Map<Character, String> REPLACEMENTS = Map.of(
-            '`', "'", '\u2019', "'", '\u2022', "-", '\u2013', "-", '\u2014', "-",
-            '\u2192', "->", '\u2190', "<-", '\u2026', "...", '\u2714', "+", '\u2718', "x");
+    private static final Map<Character, String> REPLACEMENTS = new HashMap<>();
+
+    static {
+        for (String pair : new String[]{"`'", "\u2019'", "\u2022-", "\u2013-", "\u2014-", "\u2192->", "\u2190<-", "\u2026...", "\u2714+", "\u2718x"}) {
+            REPLACEMENTS.put(pair.charAt(0), pair.substring(1));
+        }
+    }
 
     /** @param text one line with section sign codes */
     public static String line(String text) {

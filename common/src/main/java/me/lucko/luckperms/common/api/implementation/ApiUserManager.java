@@ -26,6 +26,7 @@
 package me.lucko.luckperms.common.api.implementation;
 
 import com.google.common.collect.ImmutableListMultimap;
+import com.google.common.collect.ImmutableMap;
 import me.lucko.luckperms.common.api.ApiUtils;
 import me.lucko.luckperms.common.model.User;
 import me.lucko.luckperms.common.model.manager.user.UserManager;
@@ -81,7 +82,7 @@ public class ApiUserManager extends ApiAbstractManager<User, net.luckperms.api.m
         Objects.requireNonNull(uniqueIds, "uniqueIds");
 
         if (uniqueIds.isEmpty()) {
-            return CompletableFuture.completedFuture(Map.of());
+            return CompletableFuture.completedFuture(ImmutableMap.of());
         }
 
         return this.plugin.getStorage().loadUsers(uniqueIds)

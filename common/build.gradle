@@ -16,6 +16,13 @@ jacocoTestReport {
     dependsOn test
 }
 
+// Old Minecraft servers run on Java 8. The two libraries that need more are swapped in Dependency.
+java { disableAutoTargetJvm() }
+tasks.named('compileJava') {
+    options.release = 8
+    options.compilerArgs += '-Xlint:-options'
+}
+
 sourceSets {
     main {
         blossom {

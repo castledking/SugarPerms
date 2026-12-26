@@ -9,11 +9,10 @@ Supply your own server jars and a Feather-named Beta server for the test client 
 JAVA_HOME=/path/to/jdk-25 python3 bukkit-beta/lab/run.py --named /path/to/BetaNamed.jar \
   --gp3d /path/to/GriefPrevention3D-Poseidon-b1.7.3.jar \
   --sugartab /path/to/sugartab-beta-server.jar \
-  poseidon=/path/to/jdk-11=/path/to/poseidon.jar \
-  poseidon2=/path/to/jdk-25=/path/to/poseidon-v2.jar \
-  java8=/path/to/jdk-8=/path/to/poseidon.jar
+  poseidon=/path/to/jdk-8=/path/to/poseidon.jar \
+  poseidon2=/path/to/jdk-25=/path/to/poseidon-v2.jar
 ```
 
-An entry with Java 8 only checks that the server explains why the plugin doesn't load. `--gp3d` and `--sugartab` are optional. The run fails if the log has an exception from the plugin, even when every check passed. LuckPerms downloads its libraries on the first start of each folder.
+`--gp3d` and `--sugartab` are optional. The run fails if the log has an exception from the plugin, even when every check passed. LuckPerms downloads its libraries on the first start of each folder.
 
 Servers in offline mode may look the test names up at Mojang. Use a disposable host.

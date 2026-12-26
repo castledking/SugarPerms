@@ -25,7 +25,12 @@ def shared = files('../bukkit/src/main/java').asFileTree.matching {
     include 'me/lucko/luckperms/bukkit/inject/permissible/LuckPermsPermissionAttachment.java'
     include 'me/lucko/luckperms/bukkit/inject/permissible/DummyPermissibleBase.java'
 }
-tasks.named('compileJava') { source shared }
+java { disableAutoTargetJvm() }
+tasks.named('compileJava') {
+    source shared
+    options.release = 8
+    options.compilerArgs += '-Xlint:-options'
+}
 
 dependencies {
     implementation project(':common')

@@ -12,10 +12,10 @@
 | SugarTab Beta | Optional chat label snapshots with live replacements, capped at eight 90-character lines | Real Babric and Ornithe Beta clients connected to Babric with RetroCommands. Both removed and restored whoami in an open list on denial and reset |
 | Sugarcane 26.4.1 | Upstream Bukkit/Folia, SugarTab 1.12.2 Ornithe, ViaVersion 5.13.3 snapshot, ViaBackwards 5.13.2, ViaRewind installed | Connected real client. A non-op's open list updated on live LP grant and explicit denial. Alias, plugin hiding, region-owned arguments, descriptions, op/deop, items and parse errors passed |
 | Bukkit Legacy | Unmodified upstream platform | Built only |
-| Project Poseidon 1.1.12 | Beta Bukkit plugin, Java 11 or newer. Tried on 11 | Two simultaneous protocol 14 clients: grants, denials, defaults, child permissions, broadcasts, groups, wildcards, world context, temporary grants, attachments, operators on and off, synthetic command permissions, H2 restart, `/reload`, refusal without a database |
+| Project Poseidon 1.1.12 | Beta Bukkit plugin, Java 8 or newer. Tried on 8, 11 and 17 | Two simultaneous protocol 14 clients: grants, denials, defaults, child permissions, broadcasts, groups, wildcards, world context, temporary grants, attachments, operators on and off, synthetic command permissions, H2 restart, `/reload`, refusal without a database |
 | Project Poseidon V2 2.0.0-rc-5 | Same jar, Java 25 | Same checks |
-| UberBukkit 2.0.2 | Same jar, Java 11 or newer. Tried on 17 | Same checks, protocol 14 clients only |
-| CraftBukkit b1092 for Beta 1.7.3 | Same jar, Java 11 or newer. Tried on 21 | Same checks. No pre-login event exists in offline mode, see below |
+| UberBukkit 2.0.2 | Same jar, Java 8 or newer. Tried on 8 and 17 | Same checks, protocol 14 clients only |
+| CraftBukkit b1092 for Beta 1.7.3 | Same jar, Java 8 or newer. Tried on 8 and 21 | Same checks. No pre-login event exists in offline mode, see below |
 | Beta Bukkit with GP3D 19.3.9 | GP3D's own `griefprevention.*` nodes | On all four servers: denied claimslist including an alias, second player kept access |
 | Beta Bukkit with the SugarTab companion | `/stsync 1` once, `/stsync 2` live | On all four servers: denials and grants updated the list of the player who asked and nobody else. Real Babric and Ornithe clients followed them on Poseidon 1.1.12 |
 | CraftBukkit 1060 and older, other Beta versions | Written against the same API | Unverified. Builds before 1.7.3 have no permission attachments, so they can't be supported this way |
@@ -43,6 +43,10 @@ One jar covers the four servers above. It compiles the calculators and permissib
 * **Commands without a permission.** `plugins/LuckPerms/commands.properties` can add one, either to single commands or with `command.*=auto`. The automatic node is `<plugin>.command.<command>` and covers aliases. It's granted to everyone until an explicit denial. The command keeps its own checks and its plugin stays in charge. A denial also applies to operators, who otherwise keep every permission they had. Commands with a permission of their own keep it, and entries for unknown commands are reported as unsupported in the log.
 * **Limits.** Commands which plugins handle in a chat event, and commands of the server itself, can't be given a permission. `Server.broadcast(message, permission)` ignores the permission on Poseidon 1 and UberBukkit with or without this plugin. Plugins which edit permission attachments by reflection aren't followed. There is no support for the "Permissions" 2.x/3.x plugin API from before Bukkit had permissions. Economy, chat and placeholder bridges are not included.
 * **Unverified.** Online mode and proxies, MySQL and other remote databases, messaging, and long-running servers.
+
+## Java 8
+
+LuckPerms needs Java 11. Its engine has no real reason to, so SugarPerms compiles `common` for Java 8, which took a change of two calls. On Java 8 to 10 the server downloads Caffeine 2.9.3 and HikariCP 4.0.3 in place of the versions which need 11. Both are pinned by checksum. On Java 11 and newer nothing is different from upstream.
 
 ## Identity and migration
 

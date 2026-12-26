@@ -1,1 +1,4 @@
-// nothing special to do here (yet)!
+tasks.named('compileJava') {
+    options.release = 8
+    options.compilerArgs += '-Xlint:-options'
+}

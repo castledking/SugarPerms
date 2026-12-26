@@ -25,6 +25,7 @@
 
 package me.lucko.luckperms.bukkit;
 
+import com.google.common.collect.ImmutableList;
 import me.lucko.luckperms.common.loader.LoaderBootstrap;
 import me.lucko.luckperms.common.plugin.bootstrap.BootstrappedWithLoader;
 import me.lucko.luckperms.common.plugin.bootstrap.LuckPermsBootstrap;
@@ -224,12 +225,12 @@ public class LPBukkitBootstrap implements LuckPermsBootstrap, LoaderBootstrap, B
     }
 
     public Collection<Player> getPlayers() {
-        return List.copyOf(this.online.values());
+        return ImmutableList.copyOf(this.online.values());
     }
 
     @Override
     public Collection<UUID> getOnlinePlayers() {
-        return List.copyOf(this.online.keySet());
+        return ImmutableList.copyOf(this.online.keySet());
     }
 
     @Override

@@ -25,6 +25,7 @@
 
 package me.lucko.luckperms.common.dependencies;
 
+import com.google.common.collect.ImmutableList;
 import com.google.common.io.ByteStreams;
 
 import java.io.IOException;
@@ -35,7 +36,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Base64;
 import java.util.Collection;
-import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 /**
@@ -101,7 +101,7 @@ public enum DependencyRepository {
         }
     };
 
-    public static final Collection<DependencyRepository> REMOTE_MAVEN_REPOSITORIES = List.of(MAVEN_CENTRAL_MIRROR, MAVEN_CENTRAL);
+    public static final Collection<DependencyRepository> REMOTE_MAVEN_REPOSITORIES = ImmutableList.of(MAVEN_CENTRAL_MIRROR, MAVEN_CENTRAL);
 
     /**
      * Opens an InputStream to the given {@code dependency}.

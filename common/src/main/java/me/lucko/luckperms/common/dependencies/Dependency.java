@@ -97,8 +97,9 @@ public enum Dependency {
     CAFFEINE(
             "com{}github{}ben-manes{}caffeine",
             "caffeine",
-            "3.2.0",
-            "7EEd/fDAPyUhhkjOiYYWMLcWgOWFippyeOusjlXKs9c=",
+            // 3.x needs Java 11
+            Java8.IS_CURRENT ? "2.9.3" : "3.2.0",
+            Java8.IS_CURRENT ? "Hgp7vvHdeRZTFD8/BdDkiZNL9UgeWKh8nmGc1Gtocps=" : "7EEd/fDAPyUhhkjOiYYWMLcWgOWFippyeOusjlXKs9c=",
             Relocation.of("caffeine", "com{}github{}benmanes{}caffeine")
     ),
     OKIO(
@@ -187,8 +188,9 @@ public enum Dependency {
     HIKARI(
             "com{}zaxxer",
             "HikariCP",
-            "6.3.0",
-            "B8Y0QFmvMKE1FEIJx8i9ZmuIIxJEIuyFmGTSCdSrfKE=",
+            // 5.x and up need Java 11
+            Java8.IS_CURRENT ? "4.0.3" : "6.3.0",
+            Java8.IS_CURRENT ? "fAJK7/HBBjV210RTUT+d5kR9jmJNF/jifzCi6XaIxsk=" : "B8Y0QFmvMKE1FEIJx8i9ZmuIIxJEIuyFmGTSCdSrfKE=",
             Relocation.of("hikari", "com{}zaxxer{}hikari")
     ),
     SLF4J_SIMPLE(
@@ -327,6 +329,11 @@ public enum Dependency {
     private final String version;
     private final byte[] checksum;
     private final List<Relocation> relocations;
+
+    /** Whether libraries for newer versions of Java don't work here. */
+    private static final class Java8 {
+        private static final boolean IS_CURRENT = Double.parseDouble(System.getProperty("java.specification.version")) < 11;
+    }
 
     private static final String MAVEN_FORMAT = "%s/%s/%s/%s-%s.jar";
 
