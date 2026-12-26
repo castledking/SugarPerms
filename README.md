@@ -1,3 +1,5 @@
+![SugarPerms](https://castled.codes/assets/sugarperms-banner.png?v=1)
+
 # SugarPerms
 
 SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. Its experimental additions are for **Beta 1.7.3**: Babric, and Bukkit servers such as Project Poseidon, UberBukkit and CraftBukkit.
