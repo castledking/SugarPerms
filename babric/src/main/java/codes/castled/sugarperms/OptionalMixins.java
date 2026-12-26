@@ -26,8 +26,12 @@
 package codes.castled.sugarperms;
 
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.ModContainer;
+import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.*;
+import java.io.IOException;
+import java.nio.file.Files;
 import java.util.*;
 
 public final class OptionalMixins implements IMixinConfigPlugin {
@@ -35,10 +39,14 @@ public final class OptionalMixins implements IMixinConfigPlugin {
     public String getRefMapperConfig() { return null; }
     public boolean shouldApplyMixin(String target, String mixin) {
         if (mixin.endsWith(".ClaimsMixin")) {
-            return FabricLoader.getInstance().getModContainer("griefprevention3d")
-                    .filter(mod -> mod.getMetadata().getVersion().getFriendlyString().equals("19.3.9"))
-                    .filter(mod -> mod.findPath("com/griefprevention/historical/HistoricalServer.class").isPresent())
-                    .isPresent();
+            var claims = FabricLoader.getInstance().getModContainer("griefprevention3d");
+            if (claims.isEmpty()) return false;
+            // By shape, not by version: a skipped hook means denials do nothing.
+            if (has(claims.get(), "com/griefprevention/historical/HistoricalServer", "execute", "(Lnet/minecraft/class_69;III[Ljava/lang/String;)V")
+                    && has(claims.get(), "com/griefprevention/legacy/LegacyCommands", "staffPermission", "([Ljava/lang/String;)Ljava/lang/String;")) return true;
+            System.err.println("[SugarPerms] Unsupported GriefPrevention3D " + claims.get().getMetadata().getVersion().getFriendlyString()
+                    + ": griefprevention.* permissions have NO effect on its commands");
+            return false;
         }
         if (!mixin.contains(".Retro")) return true;
         var loader = FabricLoader.getInstance();
@@ -53,6 +61,17 @@ public final class OptionalMixins implements IMixinConfigPlugin {
         };
         if (!matched) System.err.println("[SugarPerms] Unsupported Retro integration " + version);
         return matched;
+    }
+    private static boolean has(ModContainer mod, String type, String method, String descriptor) {
+        var path = mod.findPath(type + ".class");
+        if (path.isEmpty()) return false;
+        var node = new ClassNode();
+        try {
+            new ClassReader(Files.readAllBytes(path.get())).accept(node, ClassReader.SKIP_CODE);
+        } catch (IOException | RuntimeException ex) {
+            return false;
+        }
+        return node.methods.stream().anyMatch(found -> found.name.equals(method) && found.desc.equals(descriptor));
     }
     public void acceptTargets(Set<String> own, Set<String> others) {}
     public List<String> getMixins() { return null; }

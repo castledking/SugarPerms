@@ -82,6 +82,7 @@ class CompatibilityTest {
 
     @Test void claimNamesUseCanonicalOperations() {
         assertEquals("claimslist", Claims.ordinary(new String[]{"list"}));
+        assertEquals("claimkit", Claims.ordinary(new String[]{"kit"}));
         assertEquals("accesstrust", Claims.ordinary(new String[]{"trust","Birch","access"}));
         assertEquals("3dsubdivideclaims", Claims.ordinary(new String[]{"sub","1","2"}));
     }

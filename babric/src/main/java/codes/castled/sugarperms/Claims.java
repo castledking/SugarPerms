@@ -61,6 +61,7 @@ public final class Claims {
             case "untrust" -> "untrust";
             case "trustlist" -> "trustlist";
             case "list" -> "claimslist";
+            case "kit" -> "claimkit";
             case "delete" -> "abandonclaim";
             case "restrict" -> "restrictsubclaim";
             case "pvp" -> "claimpvp";
