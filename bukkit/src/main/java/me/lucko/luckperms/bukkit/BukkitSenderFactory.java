@@ -25,7 +25,7 @@
 
 package me.lucko.luckperms.bukkit;
 
-import me.lucko.luckperms.bukkit.util.OldSpigotChat;
+import me.lucko.luckperms.bukkit.util.LegacyChat;
 import me.lucko.luckperms.bukkit.util.PaperAdventureBridge;
 import me.lucko.luckperms.bukkit.util.PlayerLocaleUtil;
 import me.lucko.luckperms.common.locale.TranslationManager;
@@ -145,8 +145,8 @@ public abstract class BukkitSenderFactory extends SenderFactory<LPBukkitPlugin, 
 
         @Override
         protected void sendMessage0(CommandSender sender, Component message) {
-            if (OldSpigotChat.NEEDED && sender instanceof Player) {
-                OldSpigotChat.send((Player) sender, message);
+            if (LegacyChat.isRequired(sender)) {
+                LegacyChat.sendMessage(sender, message);
                 return;
             }
             this.audiences.sender(sender).sendMessage(message);
@@ -154,7 +154,7 @@ public abstract class BukkitSenderFactory extends SenderFactory<LPBukkitPlugin, 
 
         @Override
         protected boolean shouldSplitNewlines(CommandSender sender) {
-            return OldSpigotChat.NEEDED || super.shouldSplitNewlines(sender); // the chat has no line breaks before 1.8
+            return LegacyChat.isRequired(sender) || super.shouldSplitNewlines(sender); // no line breaks in chat before 1.8
         }
 
         @Override

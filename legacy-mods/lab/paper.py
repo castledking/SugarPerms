@@ -83,7 +83,14 @@ class Paper(run.Lab):
         self.ok("/lp for players with its own permissions")
         self.rcon("lp user Alice permission set lab.rcon true") # it doesn't wait for the answer
         self.checks("Alice", "lab.rcon", "true/true")
-        self.ok("/lp works over RCON")
+        x, y, z = map(int, self.join("Carol").split()[1:])
+        self.bot("quit", "Carol", expected="end ")
+        self.console(f"setblock {x} {y + 4} {z} command_block 0 replace {{Command:\"lp user Alice permission set lab.block true\"}}")
+        self.console(f"setblock {x + 1} {y + 4} {z} redstone_block")
+        time.sleep(1.5)
+        self.checks("Alice", "lab.block", "true/true")
+        assert not any("ProxiedCommandSender" in line for line in self.server.all), "no answer for RCON or command blocks"
+        self.ok("/lp works over RCON and in command blocks")
         self.bot("chat", "Bob", "/deop Bob", r"chat .*commands\.deop\.success")
         self.denied("Bob", self.weather[0])
         self.unset("Bob", "minecraft.command.time")
