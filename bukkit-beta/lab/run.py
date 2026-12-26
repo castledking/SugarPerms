@@ -108,7 +108,7 @@ class Lab:
                 jar.write(file, file.name)
         if options.sugartab:
             (plugins / "SugarTabBeta").mkdir()
-            (plugins / "SugarTabBeta/commands.txt").write_text("stsync SugarTabBeta *\nopen Lab *\nguarded Lab lab.guarded\n")
+            (plugins / "SugarTabBeta/commands.txt").write_text("auto\nstsync SugarTabBeta *\nopen Lab *\n")
         with socket.socket() as s:
             s.bind(("127.0.0.1", 0))
             self.port = str(s.getsockname()[1])
@@ -196,6 +196,9 @@ class Lab:
         a.permission("lab.child", True)
         self.step("grants, denials, defaults and child permissions")
 
+        if self.options.sugartab:
+            self.live_list(a, b)
+
         a.drain()
         b.send("/shout lab.member one", "LAB heard one")
         self.lp("user Maple permission unset lab.member", "Unset lab.member")
@@ -212,9 +215,6 @@ class Lab:
             a.denied(command)
         b.send("/open", "LAB ran open")
         b.send("/o", "LAB ran open")
-        if self.options.sugartab:
-            assert "open" not in self.discovered(a), "a denied command was offered"
-            assert "open" in self.discovered(b), "an allowed command was not offered"
         self.server.send("op Maple", OP)
         a.permission("lab.nothing", True, False)  # as on any Bukkit server
         assert "op=true" in a.permission("lab.command.open", False, True)
@@ -326,15 +326,43 @@ class Lab:
         self.step("nobody gets in without a database")
         self.stop()
 
-    def discovered(self, player):
-        time.sleep(2.1)  # the companion answers every two seconds
-        player.send("/stsync 1")
+    def listed(self, player, command="/stsync 1"):
+        """The commands SugarTab gets, or its next update without a command."""
+        if command:
+            time.sleep(2.1)  # the companion takes one request every two seconds
+            player.send(command)
         labels = set()
         while True:
-            line = player.wait("SugarTab1: ").split("SugarTab1: ")[1].strip()
+            line = player.wait("SugarTab[12]: ").split(": ", 1)[1].strip()
             if line == ".":
                 return labels
             labels.update(line.split())
+
+    def live_list(self, a, b):
+        assert "guarded" not in self.listed(b) and "open" in self.listed(b)
+        labels = self.listed(a, "/stsync 2")
+        assert "open" in labels and "guarded" in labels and "check" not in labels, labels
+        if self.options.gp3d:
+            assert {"claimslist", "listclaims"} <= labels, labels
+        b.drain()
+        self.lp("user Maple permission set lab.guarded false", "Set lab.guarded to false")
+        assert "guarded" not in self.listed(a, None)
+        self.lp("user Maple permission set lab.command.open false", "Set lab.command.open to false")
+        assert "open" not in self.listed(a, None)
+        self.lp("user Maple permission set lab.guarded true", "Set lab.guarded to true")
+        assert "guarded" in self.listed(a, None)
+        a.send("/travel", "LAB now in world_nether")
+        time.sleep(1.5)
+        a.drain()
+        self.lp("user Maple permission unset lab.command.open", "Unset lab.command.open")
+        a.permission("lab.command.open", True)
+        time.sleep(1.5)
+        for player in (a, b):
+            while not player.queue.empty():
+                line = player.queue.get()
+                assert "SugarTab" not in line, f"{player.name} got an update which the client no longer hides"
+        a.send("/travel", "LAB now in world$")
+        self.step("SugarTab's live list follows permissions, for the player who asked")
 
     def run(self):
         start = time.monotonic()

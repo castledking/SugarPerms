@@ -17,7 +17,7 @@
 | UberBukkit 2.0.2 | Same jar, Java 11 or newer. Tried on 17 | Same checks, protocol 14 clients only |
 | CraftBukkit b1092 for Beta 1.7.3 | Same jar, Java 11 or newer. Tried on 21 | Same checks. No pre-login event exists in offline mode, see below |
 | Beta Bukkit with GP3D 19.3.9 | GP3D's own `griefprevention.*` nodes | On all four servers: denied claimslist including an alias, second player kept access |
-| Beta Bukkit with the SugarTab companion | `/stsync 1` snapshot | On all four servers: a denied command left the list of one player only |
+| Beta Bukkit with the SugarTab companion | `/stsync 1` once, `/stsync 2` live | On all four servers: denials and grants updated the list of the player who asked and nobody else. Real Babric and Ornithe clients followed them on Poseidon 1.1.12 |
 | CraftBukkit 1060 and older, other Beta versions | Written against the same API | Unverified. Builds before 1.7.3 have no permission attachments, so they can't be supported this way |
 | Ornithe Fabric/Quilt Beta through 1.12.2, Legacy Fabric 1.3–1.12.2, Forge 1.7.10–1.12.2 | Need target-specific game descriptors, lifecycle and command hooks | No release claim. Babric mixins must stay on the Babric server mapping |
 | Other upstream platforms, storage backends and web editor | Retained upstream implementations | No new end-to-end verification |

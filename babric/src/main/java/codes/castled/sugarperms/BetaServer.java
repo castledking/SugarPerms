@@ -173,7 +173,11 @@ public final class BetaServer extends LuckPermsApplication {
     public static void tick() {
         BetaServer app = active;
         if (app == null) return;
-        app.worlds.replaceAll((player, old) -> BetaWorld.current(player));
+        app.worlds.replaceAll((player, old) -> {
+            String world = BetaWorld.current(player);
+            if (!old.equals(world)) app.sessions.remove(player); // the client forgets its list in another world
+            return world;
+        });
         if (++app.tick % 20 != 0) return;
         long now = System.nanoTime();
         app.sessions.entrySet().removeIf(entry -> {

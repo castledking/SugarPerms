@@ -43,7 +43,8 @@ final class SugarTabSession {
     }
 
     boolean expired(long now) {
-        return now - start >= (subscribe ? 60_000_000_000L : 2_000_000_000L);
+        // The client listens for a minute. Later lines would show up in its chat.
+        return now - start >= (subscribe ? 57_000_000_000L : 2_000_000_000L);
     }
 
     void refresh() {
