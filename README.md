@@ -83,7 +83,7 @@ This mod stays off on servers that also run Bukkit plugins.
 
 ## Bukkit since 1.7.10
 
-Choose the Bukkit jar for Sugarcane and for Paper since 1.8.8. Paper 1.7.10 needs Bukkit-Legacy. Both also run on Java 8, unlike those of LuckPerms. The [matrix](docs/compatibility.md#old-bukkit-servers) lists the versions that were tried. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. Neither is the one for [Beta](#poseidon-uberbukkit-and-craftbukkit).
+Choose the Bukkit jar for Sugarcane and for Paper since 1.8.8. Paper 1.7.10 needs Bukkit-Legacy. Both also run on Java 8, unlike those of LuckPerms. The [matrix](docs/compatibility.md#bukkit-servers-since-1710) lists the versions that were tried. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. Neither is the one for [Beta](#poseidon-uberbukkit-and-craftbukkit).
 
 ## Build
 

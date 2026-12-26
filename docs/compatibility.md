@@ -11,9 +11,9 @@
 | Beta Fabric Permissions API subset | Source adapter for player checks, options, defaults and registration | Unit tests plus live permission checks through the RetroCommands and GP3D adapters |
 | SugarTab Beta | Optional chat label snapshots with live replacements, capped at eight 90-character lines | Real Babric and Ornithe Beta clients connected to Babric with RetroCommands. Both removed and restored whoami in an open list on denial and reset |
 | Sugarcane 26.4.1 | Upstream Bukkit/Folia, SugarTab 1.12.2 Ornithe, ViaVersion 5.13.3 snapshot, ViaBackwards 5.13.2, ViaRewind installed | Connected real client. A non-op's open list updated on live LP grant and explicit denial. Alias, plugin hiding, region-owned arguments, descriptions, op/deop, items and parse errors passed |
-| Bukkit Legacy on Paper 1.7.10, 1.8.8, 1.9.4, 1.10.2, 1.11.2 and 1.12.2 | Upstream platform, compiled for Java 8, with a repair for the chat of 1.7.10. Tried on 8 everywhere, and on 17 with 1.7.10 | Real servers with up to twelve simultaneous protocol clients: grants, denials, fallbacks, operators, `/execute`, groups, wildcards, tab completion, `/help`, temporary grants, world, dimension and game mode contexts, respawn, `/lp` for players, over RCON and in command blocks, the same account twice, H2 restart. For another plugin: its commands, defaults, child permissions, attachments and broadcasts |
+| Bukkit Legacy on Paper 1.7.10, 1.8.8, 1.9.4, 1.10.2, 1.11.2 and 1.12.2 | Upstream platform, compiled for Java 8, with a repair for the chat of 1.7.10. Tried on 8 everywhere, and on 17 with 1.7.10 | Real servers with up to twelve simultaneous protocol clients: grants, denials, fallbacks, operators, `/execute`, groups, wildcards, tab completion, `/help`, temporary grants, world, dimension and game mode contexts, respawn, `/lp` for players, over RCON and in command blocks, the same account twice, H2 restart. For another plugin: its commands, defaults, child permissions, attachments and broadcasts. Through Vault 1.7.3: permissions, groups, prefixes and values |
 | Bukkit on Paper 1.8.8, 1.9.4, 1.10.2, 1.11.2 and 1.12.2 | Upstream platform, compiled for Java 8 | Same checks on Java 8 |
-| Bukkit on Paper 1.13.2, 1.16.5 (Java 8) and 1.21.11 (Java 21) | Same jar | Start, console, H2 restart. No players |
+| Bukkit on Paper 1.13.2 (Java 8), 1.16.5 (Java 11), 1.20.4, 1.21.4 and 1.21.11 (Java 21) and 26.1.2 (Java 25) | Same jar, with a repair for texts to click before 1.21.5 | Two or three protocol clients: grants, denials, operators, the command list that clients get, wildcards, worlds, temporary grants, `/lp` for players, over RCON and in command blocks, texts to click, H2 restart, and the same for another plugin and Vault |
 | Project Poseidon 1.1.12 | Beta Bukkit plugin, Java 8 or newer. Tried on 8, 11 and 17 | Two simultaneous protocol 14 clients: grants, denials, defaults, child permissions, broadcasts, groups, wildcards, world context, temporary grants, attachments, operators on and off, synthetic command permissions, H2 restart, `/reload`, refusal without a database |
 | Project Poseidon V2 2.0.0-rc-5 | Same jar, Java 25 | Same checks |
 | UberBukkit 2.0.2 | Same jar, Java 8 or newer. Tried on 8 and 17 | Same checks, protocol 14 clients only |
@@ -88,12 +88,15 @@ One jar for the dedicated servers of Minecraft 1.3.2 to 1.12.2, on Forge from 1.
 * **Newer Java versions.** Minecraft 1.8.9 and 1.10.2 can't read from players on Java 17 and newer unless `server.properties` has `use-native-transport=false`. This isn't related to SugarPerms. Forge for these versions needs Java 8.
 * **Unverified.** Online mode and proxies, remote databases, messaging, single player and long-running servers.
 
-## Old Bukkit servers
+## Bukkit servers since 1.7.10
 
 * **Chat on 1.7.10.** Spigot and Paper for 1.7.10 let 1.8 clients in, and their chat packet has a constructor for that. The adventure-platform library, also in its current version 4.4.1, takes it for the one of 1.19. Players then see no answer to `/lp`, and nothing says why. RCON and command blocks run `/lp`, but its answer ends in an error, as the library needs a class that Bukkit got in 1.8. SugarPerms sends these messages without the library. The same is offered to LuckPerms in [#4361](https://github.com/LuckPerms/LuckPerms/pull/4361).
+* **Texts to click.** LuckPerms 5.5.98 writes them for Paper in the format of 1.21.5. Paper 1.16.5, 1.20.4 and 1.21.4 dropped them, so nothing in `/lp` could be clicked or showed a tooltip there. SugarPerms uses the format of the server's version.
+* **Operators on newer versions.** Paper 1.20.4, 1.21.4, 1.21.11 and 26.1.2 don't ask for the permission of the game's own commands if the player is an operator, so denying `minecraft.command.time` has no effect on them. Set `ignore-vanilla-permissions: true` in `commands.yml`. Operators then still have every command that nobody denied. This is the same with any permission plugin. Sugarcane 26.4.1 has this code too. On 1.13.2 and 1.16.5, denials work without the setting.
 * **RCON.** `/lp` works there, but its answer gets lost, as with LuckPerms.
+* **Command blocks on 1.13.2** can't run `/lp`, as with LuckPerms. The library that gives players suggestions for it gets in the way.
 * **Which jar.** 1.7.10 needs Bukkit-Legacy, which brings the libraries that such old servers lack. The Bukkit jar turns itself off there and says so. From 1.8.8 to 1.12.2 both work.
-* **Unverified.** CraftBukkit and Spigot of these versions, everything before 1.7.10, players on Paper 1.13 to 1.21, Vault, proxies and other plugins.
+* **Unverified.** CraftBukkit and Spigot of these versions, everything before 1.7.10, the versions between those above, proxies and other plugins.
 
 ## Java 8
 

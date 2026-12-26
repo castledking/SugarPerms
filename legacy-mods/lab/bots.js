@@ -14,7 +14,7 @@ const say = (name, type, text) => console.log(JSON.stringify({ name, type, text 
 
 // flattens a chat component, keeping translation keys, so that no language file is needed
 const flat = c => typeof c === 'string' ? c : Array.isArray(c) ? c.map(flat).join('')
-  : (c.text || '') + (c.translate ? `<${c.translate}>` : '') + (c.with || []).map(w => ` ${flat(w)}`).join('') + (c.extra || []).map(flat).join('')
+  : (c.text || c[''] || '') + (c.translate ? `<${c.translate}>` : '') + (c.with || []).map(w => ` ${flat(w)}`).join('') + (c.extra || []).map(flat).join('')
 
 // Forge for 1.7 only lets clients in that answer its own handshake. Later ones let vanilla clients in, unless
 // a mod wants to be on the client too. FORGE_MODS are the mods to claim, as id@version,id@version
@@ -36,7 +36,8 @@ const forge = (c, data) => {
 // what happens if a player clicks on a message, as far as a client of this age can tell
 const clicks = (name, c) => {
   if (!c || typeof c !== 'object') return
-  if (c.clickEvent) say(name, 'click', c.clickEvent.value)
+  const event = protocol < 770 ? c.clickEvent : c.click_event
+  if (event) say(name, 'click', event.value || event.command || event.url)
   Object.values(c).forEach(part => clicks(name, part))
 }
 
@@ -47,9 +48,11 @@ const actions = {
     options.protocolVersion = protocol
     if (forgeClient && protocol >= 47) c.tagHost = '\0FML\0'
     const end = reason => { if (players[name] === c) delete players[name]; say(name, 'end', String(reason)) }
-    c.on('chat', p => { let m; try { m = JSON.parse(p.message) } catch { m = p.message } say(name, 'chat', flat(m)); clicks(name, m) })
+    const read = text => { let m; try { m = JSON.parse(text) } catch { m = text } say(name, 'chat', flat(m)); clicks(name, m) }
+    if (protocol < 759) c.on('chat', p => read(p.message)); else c.on('systemChat', p => read(p.formattedMessage))
     c.on('custom_payload', p => { if (forgeClient && p.channel === 'FML|HS') forge(c, p.data) })
-    c.on('tab_complete', p => say(name, 'tab', p.matches.join(' ')))
+    c.on('tab_complete', p => say(name, 'tab', p.matches.map(m => typeof m === 'string' ? m : m.match).join(' ')))
+    c.on('declare_commands', p => say(name, 'commands', ` ${p.nodes[p.rootIndex].children.map(i => p.nodes[i].extraNodeData.name).join(' ')} `))
     c.on('login', p => { say(name, 'login', `${p.dimension}`); say(name, 'mode', `${p.gameMode}`) })
     c.on('respawn', p => say(name, 'world', `${p.dimension}`))
     c.on('game_state_change', p => { if (p.reason === 'change_game_mode') say(name, 'mode', `${p.gameMode}`) })
@@ -60,7 +63,7 @@ const actions = {
       say(name, 'position', `${Math.floor(p.x)} ${Math.floor(p.y - eyes + 0.01)} ${Math.floor(p.z)}`)
     })
     // an old server only looks for portals when a player moves
-    c.walk = setInterval(() => {
+    if (protocol <= 340) c.walk = setInterval(() => {
       if (!c.at || c.state !== 'play') return
       const { x, y, z } = c.at
       try { c.write('position', { x, stance: y - eyes, y, z, onGround: true }) } catch {}
@@ -68,9 +71,9 @@ const actions = {
     c.on('kick_disconnect', p => end(p.reason)); c.on('disconnect', p => end(p.reason))
     c.on('end', r => { clearInterval(c.walk); if (players[name] === c) end(r) }); c.on('error', e => say(name, 'error', e.message))
   },
-  chat ({ name, text }) { players[name].write('chat', { message: text }) },
+  chat ({ name, text }) { if (protocol < 759) players[name].write('chat', { message: text }); else players[name].chat(text) },
   tab ({ name, text }) {
-    players[name].write('tab_complete', protocol < 47 ? { text } : { text, assumeCommand: false, lookedAtBlock: undefined, block: undefined })
+    players[name].write('tab_complete', protocol < 47 ? { text } : protocol >= 393 ? { transactionId: 1, text } : { text, assumeCommand: false, lookedAtBlock: undefined, block: undefined })
   },
   quit ({ name }) { players[name].end('bye') }
 }

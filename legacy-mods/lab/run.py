@@ -21,7 +21,7 @@ HERE = Path(__file__).resolve().parent
 CRASH = "Nobody can join|Encountered an unexpected exception|Uncaught exception in thread|crash report has been saved"
 DENIED = "commands.generic.permission"
 # the client library knows protocol numbers by these names
-CLIENT = {"1.7.2": ["1.7", "4"], "1.7.10": ["1.7"], "1.8.9": ["1.8.8"], "1.8": ["1.8.8"]}
+CLIENT = {"1.7.2": ["1.7", "4"], "1.7.10": ["1.7"], "1.8.9": ["1.8.8"], "1.8": ["1.8.8"], "26.1.2": ["26.1"]}
 # it doesn't know these, so there is another client for them
 PROTOCOL = {"b1.7.3": 14, "b1.8": 17, "b1.8.1": 17, "1.0.1": 22, "1.1": 23, "1.2.1": 28, "1.2.4": 29, "1.2.5": 29, "1.3.2": 39, "1.4.2": 47, "1.4.4": 49, "1.4.5": 49, "1.4.6": 51, "1.4.7": 51,
             "1.5": 60, "1.5.1": 60, "1.5.2": 61, "1.6.1": 73, "1.6.2": 74, "1.6.4": 78}
@@ -79,6 +79,14 @@ class Lines:
                 return line
 
 
+def minor(version):
+    """8 for 1.8.9, 0 for Beta and 26 for 26.1.2."""
+    if version.startswith("b"):
+        return 0
+    major, second = map(int, version.split(".")[:2])
+    return second if major == 1 else major
+
+
 class Lab:
     uses_rcon = True
     mods = "mods"
@@ -87,7 +95,7 @@ class Lab:
     def __init__(self, options, name):
         self.options, self.name = options, name
         self.kind, self.version = name.split("-", 1)
-        self.minor = 0 if self.version.startswith("b") else int(self.version.split(".")[1])
+        self.minor = minor(self.version)
         self.weather = ("/toggledownfall", r"commands\.downfall\.success") if self.minor == 3 else ("/weather clear", r"commands\.weather\.")
         base = Path(options.servers) / name
         self.folder = Path(tempfile.mkdtemp(prefix=f"mods-{name}-", dir=options.work))
@@ -128,7 +136,7 @@ class Lab:
         env = {k: v for k, v in os.environ.items() if k != "JAVA_TOOL_OPTIONS"}
         for attempt in range(4):
             self.boot(env, never=CRASH)
-            if self.uses_rcon:
+            if self.uses_rcon and not any("RCON running" in line for line in self.server.all):
                 self.server.wait("RCON running", 10)
             time.sleep(0.2)
             with socket.socket() as s:
