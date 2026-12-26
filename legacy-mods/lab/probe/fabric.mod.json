@@ -1,0 +1,6 @@
+{
+  "schemaVersion": 1,
+  "id": "probe",
+  "version": "1",
+  "entrypoints": {"main": ["probe.FabricProbe"]}
+}

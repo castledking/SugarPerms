@@ -1,0 +1,467 @@
+/*
+ * This file is part of LuckPerms, licensed under the MIT License.
+ *
+ *  Copyright (c) lucko (Luck) <luck@lucko.me>
+ *  Copyright (c) contributors
+ *
+ *  Permission is hereby granted, free of charge, to any person obtaining a copy
+ *  of this software and associated documentation files (the "Software"), to deal
+ *  in the Software without restriction, including without limitation the rights
+ *  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ *  copies of the Software, and to permit persons to whom the Software is
+ *  furnished to do so, subject to the following conditions:
+ *
+ *  The above copyright notice and this permission notice shall be included in all
+ *  copies or substantial portions of the Software.
+ *
+ *  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ *  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ *  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ *  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ *  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ *  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+ *  SOFTWARE.
+ */
+
+package codes.castled.sugarperms.mods;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.lang.reflect.Proxy;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+/**
+ * The running game.
+ *
+ * <p>Uses reflection, so the same jar works with every version and loader. Members are found by
+ * their types where that is unambiguous, and by {@link Names} otherwise.</p>
+ */
+public final class Game {
+    private static final int MAX_WRAPPERS = 8;
+
+    private final Object server;
+    private final ClassLoader loader;
+    private final Class<?> source;
+    private final Class<?> command;
+    private final Class<?> commands;
+    private final Class<?> player;
+    private final Class<?> players;
+    private final Class<?> rcon;
+
+    private final Method canUse;
+    private final Method commandName;
+    private final Method sourceName;
+    private final Method sendText;
+    private final Method readText;
+    private final Method run;
+    private final Method register;
+    private final Method registered;
+    private final Method refuse;
+    private final Method addOp;
+    private final Method removeOp;
+    private final Method playerProfile;
+    private final Method profileId;
+    private final Method profileName;
+    private final Field loginProfile;
+    private final Field dimension;
+    private final Field locale;
+    private final Field gameModeHolder;
+    private final Method gameMode;
+
+    /** The field in which a source or a command that stands in for another one keeps it. */
+    private final Map<Class<?>, Field[]> wrapped = new ConcurrentHashMap<>();
+
+    public Game(Names names, Object server) throws ReflectiveOperationException {
+        this.server = server;
+        this.loader = server.getClass().getClassLoader();
+        this.source = type(names, "source");
+        this.command = type(names, "command");
+        this.commands = type(names, "commands");
+        this.player = type(names, "player");
+        this.players = type(names, "players");
+        this.rcon = type(names, "rcon");
+        Class<?> text = type(names, "text");
+        Class<?> serializer = type(names, "serializer");
+        Class<?> login = type(names, "login");
+        Class<?> profile = Class.forName("com.mojang.authlib.GameProfile", false, this.loader);
+
+        this.canUse = named(this.command, names.all("command.canUse"));
+        this.commandName = find(this.command, String.class, false);
+        this.sourceName = find(this.source, String.class, false);
+        this.sendText = find(this.source, void.class, false, text);
+        this.readText = find(serializer, text, true, String.class);
+        this.run = find(this.commands, int.class, false, this.source, String.class);
+        this.register = find(this.commands, this.command, false, this.command);
+        this.registered = find(this.commands, Map.class, false);
+        this.refuse = named(login, names.all("login.disconnect"));
+        this.addOp = named(this.players, names.all("players.op"));
+        this.removeOp = named(this.players, names.all("players.deop"));
+        this.playerProfile = find(this.player, profile, false);
+        this.profileId = accessible(profile.getMethod("getId"));
+        this.profileName = accessible(profile.getMethod("getName"));
+        this.loginProfile = field(login, profile);
+        this.dimension = accessible(type(names, "entity").getDeclaredField(names.all("entity.dimension")[0]));
+        this.locale = onlyField(this.player, String.class);
+
+        Field holder = null;
+        Method mode = null;
+        for (Field candidate : this.player.getDeclaredFields()) {
+            // The server is in here too, with the mode for new players.
+            mode = Modifier.isStatic(candidate.getModifiers()) || candidate.getType().isInstance(server)
+                    ? null : gameModeGetter(candidate.getType());
+            if (mode != null) {
+                holder = accessible(candidate);
+                break;
+            }
+        }
+        this.gameModeHolder = holder;
+        this.gameMode = mode;
+    }
+
+    // the server
+
+    public ClassLoader loader() {
+        return this.loader;
+    }
+
+    public Object server() {
+        return this.server;
+    }
+
+    private Object part(Class<?> type) {
+        for (Class<?> owner = this.server.getClass(); owner != null; owner = owner.getSuperclass()) {
+            for (Field field : owner.getDeclaredFields()) {
+                if (!field.getType().isPrimitive() && !Modifier.isStatic(field.getModifiers())) {
+                    Object value = get(accessible(field), this.server);
+                    if (type.isInstance(value)) {
+                        return value;
+                    }
+                }
+            }
+        }
+        throw new IllegalStateException("The server has no " + type.getName());
+    }
+
+    // commands
+
+    /** The body of a command. */
+    public interface Body {
+        void run(Object source, String[] args);
+
+        List<String> suggest(Object source, String[] args);
+
+        boolean canUse(Object source);
+    }
+
+    public Object register(String name, List<String> aliases, Body body) {
+        Object proxy = Proxy.newProxyInstance(this.loader, new Class<?>[]{this.command}, (self, method, args) -> {
+            Class<?> returns = method.getReturnType();
+            int count = args == null ? 0 : args.length;
+            if (method.getDeclaringClass() == Object.class) {
+                switch (method.getName()) {
+                    case "equals": return self == args[0];
+                    case "hashCode": return System.identityHashCode(self);
+                    default: return "SugarPerms command " + name;
+                }
+            } else if (returns == String.class) {
+                return count == 0 ? name : "/" + name;
+            } else if (returns == List.class) {
+                return count == 0 ? aliases : body.suggest(argument(args, this.source), argument(args, String[].class));
+            } else if (returns == void.class) {
+                body.run(argument(args, this.source), argument(args, String[].class));
+                return null;
+            } else if (returns == int.class) {
+                return name.compareTo(this.command.isInstance(args[0]) ? commandName(args[0]) : "");
+            } else if (returns == boolean.class && argument(args, String[].class) == null) {
+                return body.canUse(argument(args, this.source));
+            }
+            return returns == boolean.class ? false : null; // no argument is a selector
+        });
+        call(this.register, part(this.commands), proxy);
+        return proxy;
+    }
+
+    /**
+     * The last argument of a type. Since Minecraft 1.9 the server comes before the sender, and is a
+     * sender itself. Taking that one would give every player the rights of the console.
+     */
+    @SuppressWarnings("unchecked")
+    private static <T> T argument(Object[] args, Class<T> type) {
+        for (int i = args.length - 1; i >= 0; i--) {
+            if (type.isInstance(args[i])) {
+                return (T) args[i];
+            }
+        }
+        return null;
+    }
+
+    public Collection<?> commands() {
+        return ((Map<?, ?>) call(this.registered, part(this.commands))).values();
+    }
+
+    public String commandName(Object command) {
+        return (String) call(this.commandName, command);
+    }
+
+    /** Some mods put every command into one of their own, to have a say in it. This is the one inside. */
+    public Object originalCommand(Object command) {
+        String name = commandName(command);
+        for (int i = 0; i < MAX_WRAPPERS; i++) {
+            Object inner = behind(command, this.command);
+            // a command can also keep others, for example its parent or a part of itself
+            if (inner == null || !Objects.equals(name, commandName(inner))) {
+                break;
+            }
+            command = inner;
+        }
+        return command;
+    }
+
+    /** What the game itself says. */
+    public boolean canUse(Object command, Object server, Object source) {
+        return (Boolean) (this.canUse.getParameterTypes().length == 1
+                ? call(this.canUse, command, source)
+                : call(this.canUse, command, server, source));
+    }
+
+    public void run(Object source, String line) {
+        call(this.run, part(this.commands), source, line);
+    }
+
+    // everything that can send a command
+
+    public boolean isConsole(Object source) {
+        return source == this.server || this.rcon.isInstance(source);
+    }
+
+    /**
+     * The player who is responsible for a command, or null.
+     *
+     * <p>/execute and functions stand in for the one who started them, and have as few rights.</p>
+     */
+    public Object playerBehind(Object source) {
+        for (int i = 0; i < MAX_WRAPPERS && source != null; i++) {
+            if (this.player.isInstance(source)) {
+                return source;
+            }
+            source = behind(source, this.source);
+        }
+        return null;
+    }
+
+    private Object behind(Object wrapper, Class<?> kind) {
+        Field[] inner = this.wrapped.computeIfAbsent(wrapper.getClass(), type -> {
+            for (Class<?> owner = type; owner != null; owner = owner.getSuperclass()) {
+                for (Field field : owner.getDeclaredFields()) {
+                    if (field.getType() == kind && !Modifier.isStatic(field.getModifiers())) {
+                        return new Field[]{accessible(field)};
+                    }
+                }
+            }
+            return new Field[0];
+        });
+        return inner.length == 0 ? null : get(inner[0], wrapper);
+    }
+
+    /** The profile of {@link #playerBehind}, or null. A profile is its own. */
+    public Object profileBehind(Object source) {
+        if (this.playerProfile.getReturnType().isInstance(source)) {
+            return source;
+        }
+        Object player = playerBehind(source);
+        return player == null ? null : profile(player);
+    }
+
+    public String sourceName(Object source) {
+        return (String) call(this.sourceName, source);
+    }
+
+    public void send(Object source, String json) {
+        call(this.sendText, source, text(json));
+    }
+
+    /** The game has a strict and a lenient reader. The strict one wants an object, also for plain text. */
+    private Object text(String json) {
+        return call(this.readText, null, json.startsWith("\"") ? "{\"text\":" + json + "}" : json);
+    }
+
+    // players
+
+    public Object profile(Object player) {
+        return call(this.playerProfile, player);
+    }
+
+    public Object loginProfile(Object handler) {
+        return get(this.loginProfile, handler);
+    }
+
+    public String name(Object profile) {
+        return (String) call(this.profileName, profile);
+    }
+
+    /** The id the game uses for this player too. Without an account, it is made from the name. */
+    public UUID id(Object profile) {
+        Object id = call(this.profileId, profile);
+        if (id instanceof UUID) {
+            return (UUID) id;
+        }
+        // text before 1.7.6
+        if (id != null) {
+            String digits = id.toString().replace("-", "");
+            if (digits.matches("[0-9a-fA-F]{32}")) {
+                return new UUID(Long.parseUnsignedLong(digits.substring(0, 16), 16), Long.parseUnsignedLong(digits.substring(16), 16));
+            }
+        }
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name(profile)).getBytes(StandardCharsets.UTF_8));
+    }
+
+    public void refuse(Object handler, String json, String plain) {
+        boolean text = this.refuse.getParameterTypes()[0] == String.class;
+        call(this.refuse, handler, text ? plain : text(json));
+    }
+
+    public int dimension(Object player) {
+        return (Integer) get(this.dimension, player);
+    }
+
+    /** survival, creative and so on, or null */
+    public String gameMode(Object player) {
+        Object holder = this.gameModeHolder == null ? null : get(this.gameModeHolder, player);
+        Enum<?> mode = holder == null ? null : (Enum<?>) call(this.gameMode, holder);
+        return mode == null ? null : mode.name().toLowerCase(Locale.ROOT);
+    }
+
+    /** For example en_US, or null */
+    public String locale(Object player) {
+        String locale = this.locale == null ? null : (String) get(this.locale, player);
+        return locale != null && locale.matches("[a-z]{2,3}_[a-zA-Z]{2,3}") ? locale : null;
+    }
+
+    public void setOp(Object player, boolean op) {
+        Method method = op ? this.addOp : this.removeOp;
+        Object profile = profile(player);
+        call(method, part(this.players), method.getParameterTypes()[0] == String.class ? name(profile) : profile);
+    }
+
+    // reflection
+
+    private Class<?> type(Names names, String key) throws ClassNotFoundException {
+        ClassNotFoundException missing = null;
+        for (String name : names.all(key)) {
+            try {
+                return Class.forName(name.replace('/', '.'), false, this.loader);
+            } catch (ClassNotFoundException e) {
+                missing = e;
+            }
+        }
+        throw missing;
+    }
+
+    private static Method named(Class<?> owner, String... names) throws NoSuchMethodException {
+        for (String name : names) {
+            for (Method method : owner.getDeclaredMethods()) {
+                if (method.getName().equals(name)) {
+                    return accessible(method);
+                }
+            }
+        }
+        throw new NoSuchMethodException(owner.getName() + " has no " + String.join(" or ", names));
+    }
+
+    /** Java lists methods in a different order on each start. If two fit, it still has to be the same one every time. */
+    private static Method find(Class<?> owner, Class<?> returns, boolean isStatic, Class<?>... parameters) throws NoSuchMethodException {
+        for (Class<?> type = owner; type != null; type = type.getSuperclass()) {
+            Method found = null;
+            for (Method method : type.getDeclaredMethods()) {
+                if (method.getReturnType() == returns && !method.isSynthetic() && Modifier.isStatic(method.getModifiers()) == isStatic
+                        && Arrays.equals(method.getParameterTypes(), parameters)
+                        && (found == null || method.getName().compareTo(found.getName()) < 0)) {
+                    found = method;
+                }
+            }
+            if (found != null) {
+                return accessible(found);
+            }
+        }
+        throw new NoSuchMethodException(owner.getName() + " has no method from " + Arrays.toString(parameters) + " to " + returns.getName());
+    }
+
+    private static Field field(Class<?> owner, Class<?> type) throws NoSuchFieldException {
+        for (Field field : owner.getDeclaredFields()) {
+            if (field.getType() == type) {
+                return accessible(field);
+            }
+        }
+        throw new NoSuchFieldException(owner.getName() + " has no " + type.getName());
+    }
+
+    private static Field onlyField(Class<?> owner, Class<?> type) {
+        Field found = null;
+        for (Field field : owner.getDeclaredFields()) {
+            if (field.getType() == type && !Modifier.isStatic(field.getModifiers())) {
+                if (found != null) {
+                    return null;
+                }
+                found = accessible(field);
+            }
+        }
+        return found;
+    }
+
+    /** The game modes are an enum, and enums keep the names of their values. */
+    private static Method gameModeGetter(Class<?> holder) {
+        if (holder.isPrimitive() || holder.getName().startsWith("java.")) {
+            return null;
+        }
+        for (Method method : holder.getDeclaredMethods()) {
+            Class<?> type = method.getReturnType();
+            if (type.isEnum() && method.getParameterTypes().length == 0 && !Modifier.isStatic(method.getModifiers())) {
+                for (Object value : type.getEnumConstants()) {
+                    if (((Enum<?>) value).name().equals("SURVIVAL")) {
+                        return accessible(method);
+                    }
+                }
+            }
+        }
+        return null;
+    }
+
+    private static <T extends java.lang.reflect.AccessibleObject> T accessible(T member) {
+        member.setAccessible(true);
+        return member;
+    }
+
+    private static Object get(Field field, Object owner) {
+        try {
+            return field.get(owner);
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static Object call(Method method, Object owner, Object... args) {
+        try {
+            return method.invoke(owner, args);
+        } catch (InvocationTargetException e) {
+            throw Game.<RuntimeException>unchecked(e.getCause());
+        } catch (IllegalAccessException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** The game has to see its own exceptions, such as "player not found". */
+    @SuppressWarnings("unchecked")
+    private static <T extends Throwable> T unchecked(Throwable e) throws T {
+        throw (T) e;
+    }
+}

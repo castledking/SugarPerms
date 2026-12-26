@@ -1,0 +1,7 @@
+[{
+  "modid": "luckperms",
+  "name": "SugarPerms",
+  "version": "${pluginVersion}",
+  "description": "LuckPerms for older Minecraft versions",
+  "url": "https://github.com/castledking/SugarPerms"
+}]

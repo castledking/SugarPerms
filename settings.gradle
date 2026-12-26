@@ -48,4 +48,4 @@ include (
         'standalone:loader',
         'standalone:app'
 )
-include 'legacy', 'babric', 'bukkit-beta', 'bukkit-beta:loader'
+include 'legacy', 'babric', 'bukkit-beta', 'bukkit-beta:loader', 'legacy-mods', 'legacy-mods:loader'

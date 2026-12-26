@@ -1,0 +1,58 @@
+plugins {
+    alias(libs.plugins.shadow)
+}
+
+repositories {
+    maven { url = 'https://maven.fabricmc.net/' }
+    exclusiveContent {
+        forRepository { maven { url = 'https://libraries.minecraft.net/' } }
+        filter { includeModule('net.minecraft', 'launchwrapper') }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.release = 8
+    options.compilerArgs += ['-Xlint:-options', '-proc:none']
+}
+java { disableAutoTargetJvm() }
+
+// the same Fabric Permissions API as for Beta
+sourceSets.main.java.srcDir rootProject.file('babric/src/permissions-api/java')
+// Forge's annotation for mods
+sourceSets { forge }
+
+dependencies {
+    implementation project(':api')
+    implementation project(':common:loader-utils')
+
+    compileOnly sourceSets.forge.output
+    compileOnly 'org.apache.logging.log4j:log4j-api:2.14.0'
+    compileOnly 'org.ow2.asm:asm-tree:9.9'
+    compileOnly('net.minecraft:launchwrapper:1.12') { transitive = false }
+    compileOnly('net.fabricmc:fabric-loader:0.19.3') { transitive = false }
+    compileOnly('net.fabricmc:sponge-mixin:0.17.3+mixin.0.8.7') { transitive = false }
+}
+
+processResources {
+    inputs.property('pluginVersion', project.ext.fullVersion)
+    filesMatching(['fabric.mod.json', 'mcmod.info']) {
+        expand 'pluginVersion': project.ext.fullVersion
+    }
+}
+
+shadowJar {
+    archiveFileName = "LuckPerms-Legacy-Mods-${project.ext.fullVersion}.jar"
+
+    from {
+        project(':legacy-mods').tasks.shadowJar.archiveFile
+    }
+    exclude 'META-INF/versions/**' // Forge's bytecode reader is too old for these
+    // For Forge. The order puts it after Forge's own renaming of the game's classes.
+    manifest {
+        attributes('TweakClass': 'codes.castled.sugarperms.mods.forge.ForgeTweaker', 'TweakOrder': '1500')
+    }
+}
+
+artifacts {
+    archives shadowJar
+}

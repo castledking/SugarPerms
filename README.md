@@ -2,7 +2,10 @@
 
 # SugarPerms
 
-SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. Its experimental additions are for **Beta 1.7.3**: Babric, and Bukkit servers such as Project Poseidon, UberBukkit and CraftBukkit.
+SugarPerms is an independent, MIT-licensed fork of [LuckPerms](https://github.com/LuckPerms/LuckPerms) for Minecraft servers. Its experimental additions are for old servers:
+
+* **Beta 1.7.3**: Babric, and Bukkit servers such as Project Poseidon, UberBukkit and CraftBukkit
+* **1.7.2 to 1.12.2**: Forge, Legacy Fabric, Ornithe and Quilt
 
 Use the [compatibility matrix](docs/compatibility.md) to see what has been tried on real servers. The original [LuckPerms README](UPSTREAM.md), [MIT license](LICENSE.txt), upstream Git history and `net.luckperms.api` packages are preserved. Please report distribution issues [here](https://github.com/castledking/SugarPerms/issues).
 
@@ -52,6 +55,23 @@ Everyone keeps their access until you set a node to false. The [matrix](docs/com
 
 **Beta identity matters.** A player who can sign in under someone else's name can use their name-based permissions. Keep unverified servers isolated from authenticated databases. See [identity and migration](docs/compatibility.md#identity-and-migration) before assigning privileges.
 
+## Forge, Legacy Fabric, Ornithe and Quilt, 1.7.2 to 1.12.2
+
+1. Put the SugarPerms Legacy-Mods jar in the `mods/` folder of the **server**. One jar works for all of these loaders and versions. Players don't need it. Keep the Java version that your server has.
+2. Start the server and run `lp info` in the console. Configuration and the default H2 database live in `config/luckperms/`.
+3. Every command has a permission, also those of mods. Players who are no operators get a command with
+
+```text
+lp user Maple permission set minecraft.command.time true
+lp group trusted permission set sethomemod.command.home true
+```
+
+The permission is `minecraft.command.<name>`, or `<mod id>.command.<name>` for a mod. `/lp` suggests all that exist. While nobody has set it, the command stays with whoever could use it before. True gives it to a player without making them an operator, and false takes it away from operators too. `config/luckperms/commands.properties` can switch this off, limit it to some commands or use other names.
+
+Mods that ask Forge's permission API, the Fabric Permissions API, the one of Legacy Fabric API or LuckPerms itself get their answers from SugarPerms. The [matrix](docs/compatibility.md#forge-legacy-fabric-ornithe-and-quilt) lists what was tried.
+
+This mod stays off on servers that also run Bukkit plugins.
+
 ## Modern servers
 
 Choose the Bukkit jar for Sugarcane and compatible modern servers. The plugin keeps the LuckPerms name, API, service registrations and data path. Back up your configuration and database, stop the server, and install one provider. The separate Bukkit Legacy artifact follows upstream's target. It isn't the one for Beta.
@@ -64,4 +84,4 @@ Use JDK 25 and a full checkout including the upstream v5.5 tag.
 ./gradlew --configure-on-demand :common:test :standalone:test :legacy:test :babric:test sugarPermsDistribution
 ```
 
-Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request. A weekly run merges upstream master into an ephemeral checkout and tests the result. Maintainers decide when to promote a tested merge to main. Real-server labs for [Babric](babric/lab/README.md) and [Beta Bukkit](bukkit-beta/lab/README.md) cover testing beyond compilation.
+Separate jars go to `build/sugarperms/`. [CI](https://github.com/castledking/SugarPerms/actions/workflows/sugarperms.yml) builds each push and pull request. A weekly run merges upstream master into an ephemeral checkout and tests the result. Maintainers decide when to promote a tested merge to main. Real-server labs for [Babric](babric/lab/README.md), [Beta Bukkit](bukkit-beta/lab/README.md) and [old mod loaders](legacy-mods/lab/README.md) cover testing beyond compilation.

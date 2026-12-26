@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "sugarperms",
+  "name": "SugarPerms",
+  "version": "${pluginVersion}",
+  "description": "LuckPerms for older Minecraft versions",
+  "environment": "server",
+  "license": "MIT",
+  "contact": {"sources": "https://github.com/castledking/SugarPerms"},
+  "provides": ["luckperms"],
+  "mixins": ["sugarperms-legacymods.mixins.json"],
+  "depends": {"fabricloader": ">=0.14.0", "java": ">=8", "minecraft": ">=1.7.2 <=1.12.2"}
+}

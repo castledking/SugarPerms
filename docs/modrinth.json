@@ -1,6 +1,6 @@
 {
   "title": "SugarPerms",
-  "description": "A LuckPerms fork for legacy Minecraft servers, starting with Beta 1.7.3 on Babric. Manage groups, temporary permissions and command visibility with SugarTab.",
+  "description": "A LuckPerms fork for old Minecraft servers: Beta 1.7.3, and Forge, Legacy Fabric, Ornithe and Quilt from 1.7.2 to 1.12.2. Groups, temporary permissions and a permission for every command.",
   "categories": [
     "management",
     "utility"
