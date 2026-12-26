@@ -93,7 +93,7 @@ public class GenericParentCommand<T extends PermissionHolder> extends ChildComma
     }
 
     @Override
-    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, ArgumentList args) {
+    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, T target, ArgumentList args) {
         return TabCompleter.create()
                 .at(0, CompletionSupplier.startsWith(() -> this.children.stream()
                         .filter(s -> s.isAuthorized(sender, this.type))
@@ -103,7 +103,7 @@ public class GenericParentCommand<T extends PermissionHolder> extends ChildComma
                         .filter(s -> s.isAuthorized(sender, this.type))
                         .filter(s -> s.getName().equalsIgnoreCase(args.get(0)))
                         .findFirst()
-                        .map(cmd -> cmd.tabComplete(plugin, sender, args.subList(1, args.size())))
+                        .map(cmd -> cmd.tabComplete(plugin, sender, target, args.subList(1, args.size())))
                         .orElse(Collections.emptyList())
                 )
                 .complete(args);

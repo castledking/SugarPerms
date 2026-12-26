@@ -93,6 +93,11 @@ public class GroupParentCommand extends ParentCommand<Group, String> {
     }
 
     @Override
+    protected Group getTabCompleteTarget(String target, LuckPermsPlugin plugin) {
+        return plugin.getGroupManager().getByDisplayName(target);
+    }
+
+    @Override
     protected ReentrantLock getLockForTarget(String target) {
         return this.locks.get(target);
     }
