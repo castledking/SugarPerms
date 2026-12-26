@@ -38,6 +38,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
 import net.kyori.adventure.text.TextComponent;
 import net.kyori.adventure.text.format.NamedTextColor;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -94,7 +95,7 @@ public abstract class GenericChildCommand {
      * @param args the arguments
      * @return the tab completions
      */
-    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, PermissionHolder target, ArgumentList args) {
+    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, @Nullable PermissionHolder target, ArgumentList args) {
         return tabComplete(plugin, sender, args);
     }
 

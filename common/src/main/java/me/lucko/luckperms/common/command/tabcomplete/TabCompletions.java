@@ -29,15 +29,18 @@ import com.google.common.base.Splitter;
 import me.lucko.luckperms.common.command.utils.ArgumentList;
 import me.lucko.luckperms.common.model.PermissionHolder;
 import me.lucko.luckperms.common.plugin.LuckPermsPlugin;
+import me.lucko.luckperms.common.query.QueryOptionsImpl;
 import me.lucko.luckperms.common.treeview.PermissionRegistry;
 import me.lucko.luckperms.common.treeview.TreeNode;
 import me.lucko.luckperms.common.util.Predicates;
 import net.luckperms.api.context.ImmutableContextSet;
 import net.luckperms.api.node.ChatMetaType;
 import net.luckperms.api.node.types.ChatMetaNode;
+import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.OptionalInt;
@@ -146,39 +149,39 @@ public final class TabCompletions {
     }
 
     /**
-     * Completes with the chat meta values (prefixes or suffixes) which are
-     * currently set on the target holder, wrapped in quotes so that the whole
-     * value (including any spaces) is treated as a single argument.
+     * Completes with existing chat meta priorities or values on the target holder.
+     * Multiple values start with their priorities; a single value can be completed
+     * directly. Values are quoted so spaces remain part of the argument.
      *
-     * <p>If a priority has been provided as the first argument, only values set
-     * at that priority are completed. If the priority provided has no value set,
-     * nothing is completed.</p>
-     *
-     * @param plugin the plugin instance
      * @param type the type of chat meta to complete (prefix or suffix)
      * @param target the target holder, or null if it couldn't be resolved
      * @param args the arguments of the command being completed
      * @return the completion supplier
      */
-    public static CompletionSupplier chatMeta(LuckPermsPlugin plugin, ChatMetaType type, PermissionHolder target, ArgumentList args) {
+    public static CompletionSupplier chatMeta(ChatMetaType type, @Nullable PermissionHolder target, ArgumentList args) {
         return partial -> {
             if (target == null) {
                 return Collections.emptyList();
             }
 
-            // check if the priority has been provided as the first argument
-            OptionalInt priority = getProvidedPriority(args);
+            List<ChatMetaNode> nodes = target.resolveInheritedNodes(type.nodeType(), QueryOptionsImpl.DEFAULT_NON_CONTEXTUAL)
+                    .stream()
+                    .map(node -> (ChatMetaNode) node)
+                    .collect(Collectors.toList());
 
-            // strip a leading quote from the partial, so that the existing value
-            // can still be matched when the user has started typing it
-            String partialValue = partial;
-            if (partialValue.startsWith("\"")) {
-                partialValue = partialValue.substring(1);
+            OptionalInt priority = getProvidedPriority(args);
+            if (!priority.isPresent() && nodes.size() > 1) {
+                return nodes.stream()
+                        .map(ChatMetaNode::getPriority)
+                        .distinct()
+                        .sorted(Comparator.reverseOrder())
+                        .map(priorityValue -> Integer.toString(priorityValue))
+                        .filter(Predicates.startsWithIgnoreCase(partial))
+                        .collect(Collectors.toList());
             }
 
-            return target.normalData().asList().stream()
-                    .filter(type.nodeType()::matches)
-                    .map(type.nodeType()::cast)
+            String partialValue = partial.startsWith("\"") ? partial.substring(1) : partial;
+            return nodes.stream()
                     .filter(n -> !priority.isPresent() || n.getPriority() == priority.getAsInt())
                     .map(ChatMetaNode::getMetaValue)
                     .distinct()
@@ -189,7 +192,7 @@ public final class TabCompletions {
     }
 
     private static OptionalInt getProvidedPriority(ArgumentList args) {
-        if (args.isEmpty()) {
+        if (args.size() <= 1) {
             return OptionalInt.empty();
         }
         try {

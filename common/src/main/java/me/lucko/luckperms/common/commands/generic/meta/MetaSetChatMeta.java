@@ -32,7 +32,6 @@ import me.lucko.luckperms.common.command.abstraction.GenericChildCommand;
 import me.lucko.luckperms.common.command.access.ArgumentPermissions;
 import me.lucko.luckperms.common.command.access.CommandPermission;
 import me.lucko.luckperms.common.command.spec.CommandSpec;
-import me.lucko.luckperms.common.command.tabcomplete.CompletionSupplier;
 import me.lucko.luckperms.common.command.tabcomplete.TabCompleter;
 import me.lucko.luckperms.common.command.tabcomplete.TabCompletions;
 import me.lucko.luckperms.common.command.utils.ArgumentList;
@@ -48,6 +47,7 @@ import net.luckperms.api.context.MutableContextSet;
 import net.luckperms.api.model.data.DataMutateResult;
 import net.luckperms.api.model.data.DataType;
 import net.luckperms.api.node.ChatMetaType;
+import org.jspecify.annotations.Nullable;
 
 import java.util.List;
 import java.util.Locale;
@@ -145,31 +145,11 @@ public class MetaSetChatMeta extends GenericChildCommand {
     }
 
     @Override
-    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, PermissionHolder target, ArgumentList args) {
-        CompletionSupplier chatMeta = TabCompletions.chatMeta(plugin, this.type, target, args);
+    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, @Nullable PermissionHolder target, ArgumentList args) {
+        int metaIndex = args.size() > 1 && args.getIntOrDefault(0, Integer.MIN_VALUE) != Integer.MIN_VALUE ? 1 : 0;
         return TabCompleter.create()
-                .at(0, chatMeta)
-                .at(1, partial -> {
-                    // if the first argument is a priority, then the meta value is
-                    // at this position, otherwise this position is for contexts
-                    if (priorityProvided(args)) {
-                        return chatMeta.supplyCompletions(partial);
-                    }
-                    return TabCompletions.contexts(plugin).supplyCompletions(partial);
-                })
-                .from(2, TabCompletions.contexts(plugin))
+                .at(metaIndex, TabCompletions.chatMeta(this.type, target, args))
+                .from(metaIndex + 1, TabCompletions.contexts(plugin))
                 .complete(args);
-    }
-
-    private static boolean priorityProvided(ArgumentList args) {
-        if (args.isEmpty()) {
-            return false;
-        }
-        try {
-            Integer.parseInt(args.get(0));
-            return true;
-        } catch (NumberFormatException e) {
-            return false;
-        }
     }
 }

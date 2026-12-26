@@ -35,6 +35,7 @@ import me.lucko.luckperms.common.model.PermissionHolder;
 import me.lucko.luckperms.common.plugin.LuckPermsPlugin;
 import me.lucko.luckperms.common.sender.Sender;
 import me.lucko.luckperms.common.util.Predicates;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -93,7 +94,12 @@ public class GenericParentCommand<T extends PermissionHolder> extends ChildComma
     }
 
     @Override
-    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, T target, ArgumentList args) {
+    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, ArgumentList args) {
+        return tabComplete(plugin, sender, null, args);
+    }
+
+    @Override
+    public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, @Nullable T target, ArgumentList args) {
         return TabCompleter.create()
                 .at(0, CompletionSupplier.startsWith(() -> this.children.stream()
                         .filter(s -> s.isAuthorized(sender, this.type))

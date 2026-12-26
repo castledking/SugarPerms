@@ -28,6 +28,7 @@ package me.lucko.luckperms.common.command.tabcomplete;
 import me.lucko.luckperms.common.command.utils.ArgumentList;
 import me.lucko.luckperms.common.model.PermissionHolder;
 import me.lucko.luckperms.common.model.nodemap.RecordedNodeMap;
+import net.luckperms.api.query.QueryOptions;
 import net.luckperms.api.node.ChatMetaType;
 import net.luckperms.api.node.Node;
 import net.luckperms.api.node.types.PrefixNode;
@@ -39,6 +40,7 @@ import java.util.Collections;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -49,6 +51,10 @@ public class TabCompletionsChatMetaTest {
         RecordedNodeMap map = mock(RecordedNodeMap.class);
         when(map.asList()).thenReturn(Arrays.asList(nodes));
         when(holder.normalData()).thenReturn(map);
+        when(holder.resolveInheritedNodes(any(net.luckperms.api.node.NodeType.class), any(QueryOptions.class)))
+                .thenAnswer(invocation -> Arrays.asList(nodes).stream()
+                        .filter(invocation.<net.luckperms.api.node.NodeType<Node>>getArgument(0)::matches)
+                        .collect(java.util.stream.Collectors.toList()));
         return holder;
     }
 
@@ -77,7 +83,7 @@ public class TabCompletionsChatMetaTest {
                 prefix("&7Admin", 2)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args("1"));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args("1", ""));
 
         List<String> result = supplier.supplyCompletions("");
         assertEquals(Collections.singletonList("\"&8[&#ECC97DMember&8]&#ECC97D\" "), result);
@@ -90,7 +96,7 @@ public class TabCompletionsChatMetaTest {
                 prefix("&7Admin", 2)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args("2"));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args("2", ""));
 
         assertEquals(Collections.singletonList("\"&7Admin\" "), supplier.supplyCompletions(""));
     }
@@ -101,9 +107,22 @@ public class TabCompletionsChatMetaTest {
                 prefix("&8Member", 1)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args("5"));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args("5", ""));
 
         assertEquals(Collections.emptyList(), supplier.supplyCompletions(""));
+    }
+
+    @Test
+    public void testCompletesPrioritiesWhenMultipleValuesAreSet() {
+        PermissionHolder holder = holderWithNodes(
+                prefix("&8Member", 1),
+                prefix("&7Admin", 2),
+                prefix("&6Owner", 2)
+        );
+
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args(""));
+
+        assertEquals(Arrays.asList("2", "1"), supplier.supplyCompletions(""));
     }
 
     @Test
@@ -113,9 +132,17 @@ public class TabCompletionsChatMetaTest {
                 prefix("&7Admin", 2)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args(""));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args(""));
 
-        assertEquals(Arrays.asList("\"&8Member\" ", "\"&7Admin\" "), supplier.supplyCompletions(""));
+        assertEquals(Arrays.asList("2", "1"), supplier.supplyCompletions(""));
+    }
+
+    @Test
+    public void testCompletesOnlyValueDirectlyWhenItIsTheOnlyOneSet() {
+        PermissionHolder holder = holderWithNodes(prefix("&8Member", 5));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args(""));
+
+        assertEquals(Collections.singletonList("\"&8Member\" "), supplier.supplyCompletions(""));
     }
 
     @Test
@@ -125,9 +152,9 @@ public class TabCompletionsChatMetaTest {
                 prefix("&7Admin", 2)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args(""));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args(""));
 
-        assertEquals(Collections.singletonList("\"&7Admin\" "), supplier.supplyCompletions("&7"));
+        assertEquals(Collections.singletonList("2"), supplier.supplyCompletions("2"));
     }
 
     @Test
@@ -136,7 +163,7 @@ public class TabCompletionsChatMetaTest {
                 prefix("&8Member", 1)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args(""));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args(""));
 
         assertEquals(Collections.singletonList("\"&8Member\" "), supplier.supplyCompletions("\"&8"));
     }
@@ -148,9 +175,9 @@ public class TabCompletionsChatMetaTest {
                 prefix("&8Member", 2)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args(""));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args(""));
 
-        assertEquals(Collections.singletonList("\"&8Member\" "), supplier.supplyCompletions(""));
+        assertEquals(Collections.singletonList("1"), supplier.supplyCompletions("1"));
     }
 
     @Test
@@ -160,16 +187,24 @@ public class TabCompletionsChatMetaTest {
                 suffix("&7Admin", 1)
         );
 
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, holder, args("1"));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args("1", ""));
 
         assertEquals(Collections.singletonList("\"&8Member\" "), supplier.supplyCompletions(""));
     }
 
     @Test
     public void testEmptyWhenTargetIsNull() {
-        CompletionSupplier supplier = TabCompletions.chatMeta(null, ChatMetaType.PREFIX, null, args("1"));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, null, args("1", ""));
 
         assertEquals(Collections.emptyList(), supplier.supplyCompletions(""));
+    }
+
+    @Test
+    public void testNumericPartialIsNotTreatedAsCompletedPriority() {
+        PermissionHolder holder = holderWithNodes(prefix("123Member", 5));
+        CompletionSupplier supplier = TabCompletions.chatMeta(ChatMetaType.PREFIX, holder, args("1"));
+
+        assertEquals(Collections.singletonList("\"123Member\" "), supplier.supplyCompletions("1"));
     }
 
 }

@@ -34,6 +34,7 @@ import me.lucko.luckperms.common.plugin.LuckPermsPlugin;
 import me.lucko.luckperms.common.sender.Sender;
 import me.lucko.luckperms.common.util.Predicates;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 
 import java.util.Collections;
 import java.util.List;
@@ -211,7 +212,7 @@ public abstract class ParentCommand<T, I> extends Command<Void> {
      * @param plugin the plugin instance
      * @return the resolved target, or null if it couldn't be resolved
      */
-    protected T getTabCompleteTarget(String target, LuckPermsPlugin plugin) {
+    protected @Nullable T getTabCompleteTarget(String target, LuckPermsPlugin plugin) {
         return null;
     }
 

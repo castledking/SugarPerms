@@ -149,7 +149,7 @@ public abstract class Command<T> {
 
     // Tab completion method - default implementation is provided as some commands do not provide tab completions.
     public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, ArgumentList args) {
-        return tabComplete(plugin, sender, null, args);
+        return Collections.emptyList();
     }
 
     /**
@@ -164,7 +164,7 @@ public abstract class Command<T> {
      * @return the tab completions
      */
     public List<String> tabComplete(LuckPermsPlugin plugin, Sender sender, @Nullable T target, ArgumentList args) {
-        return Collections.emptyList();
+        return tabComplete(plugin, sender, args);
     }
 
     /**
