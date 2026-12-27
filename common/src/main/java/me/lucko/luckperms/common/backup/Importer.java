@@ -43,6 +43,7 @@ import me.lucko.luckperms.common.util.Uuids;
 import net.luckperms.api.event.cause.CreationCause;
 import net.luckperms.api.model.data.DataType;
 import net.luckperms.api.node.Node;
+import net.luckperms.api.node.types.InheritanceNode;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -113,13 +114,16 @@ public class Importer implements Runnable {
 
     private void processUser(UUID uuid, UserData userData) {
         User user = this.plugin.getStorage().loadUser(uuid, userData.username).join();
+        // without any data, LuckPerms has just put them in the default group. they only stay there if the import says so
+        boolean replace = !this.merge || (!this.plugin.getUserManager().isNonDefaultUser(user) &&
+                userData.nodes.stream().anyMatch(n -> n instanceof InheritanceNode && n.getContexts().isEmpty()));
         if (userData.primaryGroup != null) {
             user.getPrimaryGroup().setStoredValue(userData.primaryGroup);
         }
-        if (this.merge) {
-            user.mergeNodes(DataType.NORMAL, userData.nodes);
-        } else {
+        if (replace) {
             user.setNodes(DataType.NORMAL, userData.nodes, false);
+        } else {
+            user.mergeNodes(DataType.NORMAL, userData.nodes);
         }
         this.plugin.getStorage().saveUser(user).join();
         this.plugin.getUserManager().getHouseKeeper().cleanup(user.getUniqueId());

@@ -67,7 +67,8 @@ public enum CommandSpec {
     IMPORT("/%s import <file>",
             arg("file", true),
             arg("replace", "--replace", false),
-            arg("upload", "--upload", false)
+            arg("upload", "--upload", false),
+            arg("accounts", "--accounts", false)
     ),
     EXPORT("/%s export <file>",
             arg("file", true),

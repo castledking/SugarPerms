@@ -26,6 +26,7 @@ The Bukkit build keeps the LuckPerms API and plugin identity, and also runs on m
 - Add [RetroCommands](https://modrinth.com/mod/retrocommands) to restrict selected commands and their aliases while preserving native operator checks.
 - With [SugarTab](https://modrinth.com/mod/sugartab), use `/stsync 2` to keep visible command names up to date for one minute.
 - On Bukkit, a second plugin lets Essentials, WorldEdit, LWC and other plugins that ask the old Permissions plugin follow SugarPerms.
+- Bring your old groups along: `lp import Permissions` and `lp import GroupManager` read the files of Permissions 2.x and of the GroupManager for Beta, also with separate worlds.
 - Apply existing GriefPrevention3D command nodes without giving the permissions provider control of claim ownership.
 
 ## With Forge, Legacy Fabric, Ornithe or Quilt

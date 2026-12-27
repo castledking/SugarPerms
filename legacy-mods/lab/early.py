@@ -227,3 +227,7 @@ class Early(run.Lab):
         self.set("Alice", "my.saving", "true")
         self.allowed("Alice", "/save-on", "Enabling level saving")
         self.ok("own permissions for commands")
+
+    def time_keeper(self, name):
+        self.allowed(name, "/time set 1300", "Set time to")
+        self.ignored(name, "/list")

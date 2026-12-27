@@ -35,6 +35,7 @@ import java.util.UUID;
 public final class BetaIdentity {
     // CraftBukkit 1060 has no player ids. Poseidon and UberBukkit do, each in their own way.
     private static final Method PLAYER_ID = method("org.bukkit.entity.Player", "getUniqueId");
+    private static final Method CACHED_NAME = method("com.projectposeidon.api.PoseidonUUID", "getPlayerUsernameFromUUID", UUID.class);
     private static final Method CACHED_ID = method("com.projectposeidon.api.PoseidonUUID", "getPlayerUUIDFromCache", String.class, boolean.class);
     // UberBukkit lets the names on this list in without a check, even in online mode.
     private static final Method ALLOWLIST = method("com.legacyminecraft.poseidon.util.CrackedAllowlist", "get");
@@ -59,6 +60,19 @@ public final class BetaIdentity {
     public UUID beforeLogin(String name) {
         UUID id = (UUID) call(CACHED_ID, null, name, true);
         return choose(name, id != null ? id : (UUID) call(CACHED_ID, null, name, false));
+    }
+
+    /** What the server calls the owner of one of its own ids. Null if it doesn't know. */
+    String nameOf(UUID reported) {
+        return (String) call(CACHED_NAME, null, reported);
+    }
+
+    /** For someone who may never have been here. Null if this server verifies accounts and doesn't know theirs. */
+    UUID lookup(String name) {
+        UUID id = (UUID) call(CACHED_ID, null, name, true);
+        id = id != null ? id : (UUID) call(CACHED_ID, null, name, false);
+        boolean needsId = this.mode == LegacyIdentity.Mode.SERVER || (this.mode == LegacyIdentity.Mode.AUTO && isVerified(name));
+        return id == null && PLAYER_ID != null && needsId ? null : choose(name, id);
     }
 
     public UUID choose(String name, UUID reported) {

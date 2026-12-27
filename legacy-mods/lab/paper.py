@@ -24,6 +24,7 @@ class Paper(run.Lab):
     """The same checks as for the mods, except where the plugin differs. It is the one of LuckPerms, without changes."""
 
     mods = "plugins"
+    old_files = "plugins/Permissions"
 
     def __init__(self, options, name):
         super().__init__(options, name)
@@ -66,6 +67,7 @@ class Paper(run.Lab):
         self.allowed("Alice", "/time set 1200", r"commands\.time\.set")
         self.checks("Alice", "lab.saved", "true/true")
         self.ok("permissions survive a restart")
+        self.imported()
         self.stop()
         for line in self.server.all:
             assert not re.search(r"(NoSuchMethod|NoClassDef|AbstractMethod|Verify)Error|Could not pass event", line), line

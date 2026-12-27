@@ -203,15 +203,17 @@ public class LPBukkitBootstrap implements LuckPermsBootstrap, LoaderBootstrap, B
 
     @Override
     public Optional<UUID> lookupUniqueId(String username) {
-        return this.online.entrySet().stream()
+        Optional<UUID> online = this.online.entrySet().stream()
                 .filter(e -> e.getValue().getName().equalsIgnoreCase(username))
                 .map(Map.Entry::getKey)
                 .findFirst();
+        return online.isPresent() ? online : Optional.ofNullable(this.plugin.getIdentity().lookup(username));
     }
 
     @Override
     public Optional<String> lookupUsername(UUID uniqueId) {
-        return getPlayer(uniqueId).map(Player::getName);
+        Optional<String> online = getPlayer(uniqueId).map(Player::getName);
+        return online.isPresent() ? online : Optional.ofNullable(this.plugin.getIdentity().nameOf(uniqueId));
     }
 
     @Override

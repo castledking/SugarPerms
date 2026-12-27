@@ -280,7 +280,8 @@ public class ModsBootstrap implements LuckPermsBootstrap, BootstrappedWithLoader
 
     @Override
     public Optional<UUID> lookupUniqueId(String username) {
-        return this.online.values().stream().filter(p -> p.getName().equalsIgnoreCase(username)).map(ModsPlayer::getUniqueId).findFirst();
+        Optional<UUID> online = this.online.values().stream().filter(p -> p.getName().equalsIgnoreCase(username)).map(ModsPlayer::getUniqueId).findFirst();
+        return online.isPresent() ? online : Optional.ofNullable(this.game.idFromName(username));
     }
 
     @Override

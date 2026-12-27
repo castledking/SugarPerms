@@ -119,6 +119,11 @@ public class LuckPermsApplication implements AutoCloseable {
         return java.util.Collections.emptyMap();
     }
 
+    /** @return the id of someone who isn't online, or null if it can't be told from the name */
+    public java.util.UUID idFromName(String name) {
+        return null;
+    }
+
     // called before start()
     public void setApi(LuckPerms luckPermsApi) {
         this.luckPermsApi = luckPermsApi;

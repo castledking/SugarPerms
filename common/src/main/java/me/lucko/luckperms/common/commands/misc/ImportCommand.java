@@ -27,6 +27,7 @@ package me.lucko.luckperms.common.commands.misc;
 
 import com.google.gson.JsonObject;
 import me.lucko.luckperms.common.backup.Importer;
+import me.lucko.luckperms.common.backup.oldplugin.OldPluginImport;
 import me.lucko.luckperms.common.command.abstraction.SingleCommand;
 import me.lucko.luckperms.common.command.access.CommandPermission;
 import me.lucko.luckperms.common.command.spec.CommandSpec;
@@ -82,6 +83,25 @@ public class ImportCommand extends SingleCommand {
                 }
             }
 
+            if (!Files.isRegularFile(path) && OldPluginImport.isOldPlugin(fileName)) {
+                if (!this.running.compareAndSet(false, true)) {
+                    Message.IMPORT_ALREADY_RUNNING.send(sender);
+                    return;
+                }
+                data = null;
+                try {
+                    data = OldPluginImport.read(plugin, sender, fileName, args.remove("--accounts"));
+                } finally {
+                    if (data == null) {
+                        this.running.set(false);
+                    }
+                }
+                if (data != null) {
+                    run(plugin, new Importer(plugin, sender, data, !args.contains("--replace")));
+                }
+                return;
+            }
+
             if (!Files.exists(path)) {
                 Message.IMPORT_FILE_DOESNT_EXIST.send(sender, path.toString());
                 return;
@@ -130,8 +150,10 @@ public class ImportCommand extends SingleCommand {
             }
         }
 
-        Importer importer = new Importer(plugin, sender, data, !args.contains("--replace"));
+        run(plugin, new Importer(plugin, sender, data, !args.contains("--replace")));
+    }
 
+    private void run(LuckPermsPlugin plugin, Importer importer) {
         // Run the importer in its own thread.
         plugin.getBootstrap().getScheduler().executeAsync(() -> {
             try {

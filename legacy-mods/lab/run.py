@@ -90,6 +90,7 @@ def minor(version):
 class Lab:
     uses_rcon = True
     mods = "mods"
+    old_files = "config/luckperms/Permissions"
     aliases = "tell", "msg", "w"
 
     def __init__(self, options, name):
@@ -314,6 +315,7 @@ class Lab:
         self.first_start()
         self.stop()
         self.second_start()
+        self.imported()
         self.stop()
         self.broken_start()
         for line in self.server.all:
@@ -528,6 +530,29 @@ class Lab:
         self.set("Alice", "my.weather", "true")
         self.allowed("Alice", *self.weather)
         self.ok("own permissions for commands")
+
+    def node(self, text):
+        return text
+
+    def imported(self):
+        """Files of the Permissions plugin for Beta, with someone who has never been here."""
+        folder = self.folder / self.old_files
+        folder.mkdir()
+        (folder / "world.yml").write_text(self.node("""groups:
+  Default: {default: true}
+  Time Keepers: {permissions: [minecraft.command.time], info: {build: true}}
+users:
+  Dave: {group: time keepers}
+"""))
+        self.console("lp import Permissions", "Importing the groups and 1 players")
+        self.server.wait("COMPLETED", 15)
+        self.join("Dave")
+        self.time_keeper("Dave")
+        self.ok("someone from the files of an old plugin")
+
+    def time_keeper(self, name):
+        self.allowed(name, "/time set 1300", r"commands\.time\.set")
+        self.denied(name, self.weather[0])
 
     def broken_start(self):
         """Without permissions, nobody may come in."""

@@ -20,6 +20,116 @@ DENY = re.compile(r"do not have permission|don't have permission|lack permission
 CODE = re.compile("§(.)")
 OP, DEOP = "Op+ing Maple", "De-op+ing Maple"
 
+# files of Permissions 2.7.4, one for each world
+OLD_FILES = {"world.yml": """
+plugin:
+    permissions:
+        system: default
+groups:
+    Default:
+        default: true
+        info: {prefix: '&7', suffix: '', build: false}
+        inheritance:
+        permissions: [foo.help, 'bar.*']
+    Builder:
+        default: false
+        info: {prefix: '&a[B] ', suffix: '', build: true, homes: 3}
+        inheritance: [default]
+        permissions: [essentials.home, '-bar.secret', lab.guarded]
+    Super Admins:
+        default: false
+        info: {prefix: '&c[A] ', suffix: '!', build: true}
+        inheritance: [Builder]
+        permissions: ['*', '-lab.member']
+users:
+    Maple:
+        group: Super Admins
+        info: {prefix: '&b[M] '}
+        permissions: [bar.secret]
+    birch:
+        group: Builder
+        permissions:
+    Rowan:
+        group: Builder
+        permissions: ['-essentials.home']
+""", "world_nether.yml": """
+plugin:
+    permissions:
+        system: default
+groups:
+    Default:
+        default: true
+        info: {prefix: '', suffix: '', build: false}
+        inheritance:
+        permissions: [foo.nether]
+    Builder:
+        default: false
+        info: {prefix: '&2[N] ', suffix: '', build: true}
+        inheritance: [Default]
+        permissions: [bar.nether]
+users:
+    Maple:
+        group: Builder
+        permissions:
+"""}
+# files of GroupManager, where the player's own list wins
+GROUP_MANAGER_FILES = {"groups.yml": """
+groups:
+    Default:
+        default: true
+        permissions: [foo.help]
+        inheritance: []
+        info: {prefix: '', suffix: '', build: false}
+    Head Builder:
+        default: false
+        permissions: ['bar.*', '-bar.secret', '-bar.most.*', '+bar.most.one']
+        inheritance: [default]
+        info: {prefix: '&e', suffix: '', build: true}
+""", "users.yml": """
+users:
+    birch:
+        group: Head Builder
+        permissions: [bar.secret]
+        subgroups: []
+"""}
+# What Permissions 2.7.4 says about them. Checked with the original too if there is --original.
+OLD_ANSWERS = [("Maple", x) for x in """has lab.unknown = true
+has lab.member = false
+has bar.secret = false
+has bar.other = true
+getUserPermissionString world Maple prefix = &b[M] 
+builds = true/true
+getGroup world Maple = Super Admins
+getGroupPrefix world super admins = $c[A] 
+getGroupSuffix world Super Admins = !
+getGroupPermissionInteger world Builder homes = 3
+getGroupPermissionInteger world Super Admins homes = -1
+getGroup world_nether Maple = Builder
+getGroupPrefix world_nether builder = $2[N] 
+has world_nether Maple bar.nether = true
+has world_nether Maple lab.unknown = false
+inSingleGroup world Maple Super Admins = true
+canGroupBuild world Super Admins = true
+canGroupBuild world Default = false""".split("\n")] + [("Birch", x) for x in """has lab.guarded = true
+has essentials.home = true
+has bar.other = true
+has bar.secret = false
+has foo.help = true
+has foo.none = false
+builds = true/true
+getGroup world Birch = Builder
+inGroup world Birch default = true
+getPermissionString world Birch prefix = &a[B] 
+getPermissionInteger world Birch homes = 3
+getGroup world_nether Birch = Default
+has world_nether Birch foo.nether = true
+has world_nether Birch foo.help = false""".split("\n")] + [("Cedar", x) for x in """has foo.help = true
+has essentials.home = false
+builds = false/false
+getGroup world Cedar = Default
+getPermissionString world Cedar prefix = &7
+inGroup world Cedar Builder = false""".split("\n")]
+
 
 def identity(name):
     """What Java's UUID.nameUUIDFromBytes makes of the exact name."""
@@ -94,23 +204,24 @@ class Lab:
         shutil.copy(server, self.folder / "server.jar")
         plugins = self.folder / "plugins"
         (plugins / "LuckPerms").mkdir(parents=True)
-        shutil.copy(options.plugin, plugins)
+        if Lab.imported in checks and options.original:
+            shutil.copy(options.original, plugins / "Permissions.jar")
+        else:
+            shutil.copy(options.plugin, plugins)
         for extra in (options.gp3d, options.sugartab):
             if extra:
                 shutil.copy(extra, plugins)
         self.compile("Lab", (HERE / "plugin.yml").read_text(), server)
-        if Lab.old_plugins in checks:
-            shutil.copy(options.bridge, plugins)
+        if Lab.old_plugins in checks or Lab.imported in checks:
+            if not (plugins / "Permissions.jar").exists():
+                shutil.copy(options.bridge, plugins)
             self.compile("OldLab", "name: OldLab\nmain: OldLab\nversion: '1'\ncommands:\n  old: {description: Ask the old plugin}\n",
                          f"{server}{os.pathsep}{options.bridge}")
         if options.sugartab:
             (plugins / "SugarTabBeta").mkdir()
             (plugins / "SugarTabBeta/commands.txt").write_text("auto\nstsync SugarTabBeta *\nopen Lab *\n")
-        with socket.socket() as s:
-            s.bind(("127.0.0.1", 0))
-            self.port = str(s.getsockname()[1])
         (self.folder / "server.properties").write_text(
-            f"server-ip=127.0.0.1\nserver-port={self.port}\nonline-mode=false\nallow-nether=true\n"
+            f"level-name=world\nserver-ip=127.0.0.1\nserver-port=0\nonline-mode=false\nallow-nether=true\n"
             "spawn-animals=false\nspawn-monsters=false\nview-distance=3\nspawn-protection=0\n")
         self.server, self.players = None, []
 
@@ -127,6 +238,11 @@ class Lab:
         (self.folder / "plugins/LuckPerms/commands.properties").write_text("synthetic-command-permissions=true\n" + "\n".join(lines) + "\n")
 
     def start(self, *properties):
+        with socket.socket() as s:  # only now, or another server may have taken it
+            s.bind(("127.0.0.1", 0))
+            self.port = str(s.getsockname()[1])
+        file = self.folder / "server.properties"
+        file.write_text(re.sub("server-port=.*", f"server-port={self.port}", file.read_text()))
         self.server = Process(self.folder, "server", [self.java, "-Xmx640m", "-XX:ActiveProcessorCount=3", *properties, "-jar", "server.jar", "nogui"])
 
     def join(self, name):
@@ -434,6 +550,85 @@ class Lab:
         self.step("nothing changes data, and a reload with players online")
         self.stop()
 
+    def ask_all(self, players):
+        """What an old plugin hears must not change with the import."""
+        for name, line in OLD_ANSWERS:
+            question, answer = line.split(" = ")
+            self.old(players[name], re.sub("(?i)(super) (admins)", r"\1+\2", question), answer)
+        players["Birch"].send("/travel", "LAB now in world_nether")
+        self.old(players["Birch"], "builds", "false/false")
+        self.old(players["Birch"], "has lab.guarded", "false")
+        players["Birch"].send("/travel", "LAB now in world$")
+
+    def everyone(self, *names):
+        players = {name: self.join(name) for name in names}
+        for player in players.values():
+            player.wait("SPAWN", 30)
+        return players
+
+    def imported(self):
+        """Files of the old Permissions plugin, first with the original if there is one, then with SugarPerms."""
+        plugins = self.folder / "plugins"
+        (plugins / "Permissions").mkdir()
+        for name, text in OLD_FILES.items():
+            (plugins / "Permissions" / name).write_text(text)
+        self.start()
+        self.server.wait(r"Done \(", 90)
+        if self.options.original:
+            self.ask_all(self.everyone("Maple", "Birch", "Cedar"))
+            self.step("the original Permissions gives these answers")
+            self.stop()
+            (plugins / "Permissions.jar").unlink()
+            shutil.copy(self.options.plugin, plugins)
+            shutil.copy(self.options.bridge, plugins)
+            self.start()
+            self.server.wait(r"Done \(", 90)
+        else:
+            self.everyone("Birch")["Birch"].p.stdin.close()  # the file has another spelling of the name
+            time.sleep(2)
+
+        self.server.drain()
+        self.lp("import Permissions", "Found 4 groups of Permissions 2, and 3 players with more than the default group. Importing the groups and 3 players")
+        self.server.wait("Worlds with their own rules.*: world_nether", 5)
+        self.server.wait("COMPLETED", 20)
+        log = "".join(self.server.lines)
+        for text in ("may not place or break blocks", "Groups with a new name: Super Admins is super_admins", "Have not played here yet.*: .*Rowan"):
+            assert re.search(text, log), text
+        self.ask_all(self.everyone("Maple", "Birch", "Cedar"))
+        self.step("the same answers after an import")
+
+        rowan = self.everyone("Rowan")["Rowan"]
+        self.old(rowan, "has essentials.home", "false")
+        self.old(rowan, "has lab.guarded", "true")
+        self.old(rowan, "getGroup world Rowan", "Builder")
+        self.old(rowan, "builds", "true/true")
+        self.step("someone who joins later has what the files said")
+
+        self.stop()
+        self.start()
+        self.server.wait(r"Done \(", 90)
+        players = self.everyone("Maple", "Birch", "Cedar")
+        self.ask_all(players)
+        self.lp("user Cedar permission set permissions.build true", "Set permissions.build to true")
+        self.old(players["Cedar"], "builds", "true/true")
+        self.lp("user Cedar permission set permissions.build false", "Set permissions.build to false")
+        self.old(players["Cedar"], "builds", "false/false")
+        self.lp("user Maple permission set -* true", "Set")
+        self.old(players["Maple"], "builds", "true/true")
+        self.step("and after a restart, and /lp can change them")
+
+        folder = plugins / "GroupManager/worlds/world"
+        folder.mkdir(parents=True)
+        for name, text in GROUP_MANAGER_FILES.items():
+            (folder / name).write_text(text)
+        self.lp("import GroupManager --replace", "Found 2 groups of GroupManager, and 1 players with more than the default group. Importing the groups and 1 players")
+        self.server.wait("COMPLETED", 20)
+        for question, answer in (("has bar.secret", "true"), ("has bar.other", "true"), ("has bar.most.one", "true"), ("has bar.most.two", "false"), ("has foo.help", "true"),
+                                 ("getGroup world Birch", "Head Builder"), ("getGroupPrefix world head+builder", "$e"), ("canGroupBuild world Default", "false"), ("builds", "true/true")):
+            self.old(players["Birch"], question, answer)
+        self.step("and the files of GroupManager")
+        self.stop()
+
     def listed(self, player, command="/stsync 1"):
         """The commands SugarTab gets, or its next update without a command."""
         if command:
@@ -499,6 +694,7 @@ def main():
     parser.add_argument("--client-java", default=os.environ.get("JAVA_HOME", "/usr"), help="JDK 17 or newer")
     parser.add_argument("--gp3d", help="GriefPrevention3D-Poseidon jar")
     parser.add_argument("--sugartab", help="sugartab-beta-server jar")
+    parser.add_argument("--original", help="Permissions 2.7.4, to check what the import has to match")
     parser.add_argument("--jobs", type=int, default=8, help="how many servers run at once")
     parser.add_argument("--work", help="where to put the disposable folders")
     options = parser.parse_args()
@@ -515,6 +711,7 @@ def main():
         labs.append(Lab(options, (Lab.first, Lab.second), *server.split("=")))
         labs.append(Lab(options, (Lab.no_database,), *server.split("=")))
         labs.append(Lab(options, (Lab.old_plugins,), *server.split("=")))
+        labs.append(Lab(options, (Lab.imported,), *server.split("=")))
     jobs = threading.Semaphore(options.jobs)
 
     def run(lab):

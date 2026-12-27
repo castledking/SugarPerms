@@ -177,10 +177,29 @@ final class LuckPermsHandler extends PermissionHandler {
         return new Subject(user, in(world, api.getContextManager().getStaticQueryOptions()));
     }
 
+    /**
+     * What plugins call a group: the display name, if it has one. Old group names could have spaces and capital
+     * letters, and an import of old files keeps them that way.
+     */
+    private static String name(Group group, QueryOptions options) {
+        String displayName = group.getDisplayName(options);
+        return displayName != null ? displayName : group.getName();
+    }
+
     private Subject group(String world, String name) {
         LuckPerms api = api();
-        Group group = api == null || name == null || name.isEmpty() ? null : api.getGroupManager().getGroup(name.toLowerCase(Locale.ROOT));
-        return group == null ? null : new Subject(group, in(world, api.getContextManager().getStaticQueryOptions()));
+        if (api == null || name == null || name.isEmpty()) {
+            return null;
+        }
+        QueryOptions options = in(world, api.getContextManager().getStaticQueryOptions());
+        Group own = api.getGroupManager().getGroup(name.toLowerCase(Locale.ROOT));
+        if (own != null && name(own, options).equalsIgnoreCase(name)) {
+            return new Subject(own, options);
+        }
+        // "default" can have the display name of the group it stands for, so that one goes first
+        Group found = api.getGroupManager().getLoadedGroups().stream().filter(x -> name(x, options).equalsIgnoreCase(name))
+                .min(Comparator.comparing((Group x) -> x.getName().equals("default")).thenComparing(Group::getName)).orElse(own);
+        return found == null ? null : new Subject(found, options);
     }
 
     @Override
@@ -218,8 +237,10 @@ final class LuckPermsHandler extends PermissionHandler {
         if (subject == null) {
             return null;
         }
-        String group = subject.meta().getPrimaryGroup();
-        return group != null ? group : ((User) subject.holder).getPrimaryGroup();
+        String main = subject.meta().getPrimaryGroup();
+        main = main != null ? main : ((User) subject.holder).getPrimaryGroup();
+        Group group = api().getGroupManager().getGroup(main);
+        return group != null ? name(group, subject.options) : main;
     }
 
     /** Their main group first, then all others, also inherited ones. */
@@ -232,19 +253,16 @@ final class LuckPermsHandler extends PermissionHandler {
         Set<String> groups = new LinkedHashSet<>();
         groups.add(getGroup(world, user));
         for (Group group : subject.holder.getInheritedGroups(subject.options)) {
-            groups.add(group.getName());
+            groups.add(name(group, subject.options));
         }
         return groups.toArray(new String[0]);
     }
 
     @Override
     public boolean inGroup(String world, String user, String group) {
-        for (String name : getGroups(world, user)) {
-            if (name.equalsIgnoreCase(group)) {
-                return true;
-            }
-        }
-        return false;
+        Subject subject = user(world, user);
+        return subject != null && subject.holder.getInheritedGroups(subject.options).stream()
+                .anyMatch(x -> x.getName().equalsIgnoreCase(group) || name(x, subject.options).equalsIgnoreCase(group));
     }
 
     @Override

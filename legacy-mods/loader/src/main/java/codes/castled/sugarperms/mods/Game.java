@@ -25,18 +25,23 @@
 
 package codes.castled.sugarperms.mods;
 
+import java.io.IOException;
+import java.io.InputStream;
 import java.lang.reflect.Field;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Properties;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -355,7 +360,27 @@ public class Game {
                 return new UUID(Long.parseUnsignedLong(digits.substring(0, 16), 16), Long.parseUnsignedLong(digits.substring(16), 16));
             }
         }
-        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name(profile)).getBytes(StandardCharsets.UTF_8));
+        return idWithoutAccount(name(profile));
+    }
+
+    private static UUID idWithoutAccount(String name) {
+        return UUID.nameUUIDFromBytes(("OfflinePlayer:" + name).getBytes(StandardCharsets.UTF_8));
+    }
+
+    /** The id of someone who isn't here, or null if this server verifies accounts and those have one. */
+    public UUID idFromName(String name) {
+        if (this.profileId != null) {
+            Properties properties = new Properties();
+            try (InputStream in = Files.newInputStream(Paths.get("server.properties"))) {
+                properties.load(in);
+            } catch (IOException e) {
+                return null;
+            }
+            if (!properties.getProperty("online-mode", "true").trim().equalsIgnoreCase("false")) {
+                return null;
+            }
+        }
+        return idWithoutAccount(name);
     }
 
     public void refuse(Object handler, String json, String plain) {

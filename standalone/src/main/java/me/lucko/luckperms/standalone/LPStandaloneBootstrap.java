@@ -184,7 +184,8 @@ public class LPStandaloneBootstrap implements LuckPermsBootstrap, LoaderBootstra
     @Override
     public Optional<UUID> lookupUniqueId(String username) {
         return this.loader.onlineUsers().entrySet().stream()
-                .filter(e -> e.getValue().equalsIgnoreCase(username)).map(java.util.Map.Entry::getKey).findFirst();
+                .filter(e -> e.getValue().equalsIgnoreCase(username)).map(java.util.Map.Entry::getKey).findFirst()
+                .or(() -> Optional.ofNullable(this.loader.idFromName(username)));
     }
 
     @Override

@@ -52,7 +52,20 @@ command.*=auto
 
 Everyone keeps their access until you set a node to false.
 
-Most Beta plugins, such as Essentials, WorldEdit and LWC, ask the old Permissions plugin instead of Bukkit. Remove `Permissions.jar` and put the SugarPerms PermissionsBridge-Beta jar in `plugins/` next to SugarPerms. Then they follow it too. Your old groups aren't imported.
+Most Beta plugins, such as Essentials, WorldEdit and LWC, ask the old Permissions plugin instead of Bukkit. Remove `Permissions.jar` and put the SugarPerms PermissionsBridge-Beta jar in `plugins/` next to SugarPerms. Then they follow it too.
+
+#### Keep your old groups
+
+SugarPerms reads the files of **Permissions 2.x** and of the **GroupManager** for Beta. Leave them where they are, in `plugins/Permissions/` or `plugins/GroupManager/`, replace the old plugin as described above, and run one of these in the console:
+
+```text
+lp import Permissions
+lp import GroupManager
+```
+
+Groups, players, prefixes and all other values come along, also if each world has its own. Everyone can do what they could before, even where the old plugin had other rules than SugarPerms. The console lists everything that couldn't be taken over. The files stay as they are, so you can start over. `--replace` replaces what SugarPerms has for these groups and players, otherwise the import adds to it.
+
+It works on all other platforms of SugarPerms too, with the old folder next to its configuration. On a server that verifies accounts, a name in an old file doesn't prove who owns the account today, so these players are left out. If you trust the names, add `--accounts`. Permissions 3 isn't supported. More about it [here](docs/compatibility.md#import-of-old-files).
 
 The [matrix](docs/compatibility.md#beta-bukkit) lists what was tried and what isn't supported.
 

@@ -29,6 +29,10 @@ import me.lucko.luckperms.common.loader.JarInJarClassLoader;
 import me.lucko.luckperms.common.loader.LoaderBootstrap;
 import me.lucko.luckperms.standalone.app.LuckPermsApplication;
 import net.fabricmc.loader.api.FabricLoader;
+import net.luckperms.api.context.ContextCalculator;
+import net.luckperms.api.context.ContextConsumer;
+import net.luckperms.api.context.ContextSet;
+import net.luckperms.api.context.ImmutableContextSet;
 import net.luckperms.api.model.user.User;
 import me.lucko.fabric.api.permissions.v0.*;
 import net.fabricmc.fabric.api.util.TriState;
@@ -73,6 +77,10 @@ public final class BetaServer extends LuckPermsApplication {
         return Map.copyOf(online);
     }
 
+    @Override public UUID idFromName(String name) {
+        return LegacyIdentity.beta(name);
+    }
+
     public static void start() {
         BetaServer app = new BetaServer();
         try {
@@ -89,6 +97,15 @@ public final class BetaServer extends LuckPermsApplication {
         app.engine.onLoad();
         app.engine.onEnable();
         Objects.requireNonNull(app.getApi(), "LuckPerms failed to start");
+        app.getApi().getContextManager().registerCalculator(new ContextCalculator<Object>() {
+            @Override public void calculate(Object target, ContextConsumer consumer) {
+                // each check comes with its world
+            }
+
+            @Override public ContextSet estimatePotentialContexts() {
+                return ImmutableContextSet.builder().add("world", "world").add("world", "world_nether").build();
+            }
+        });
         active = app;
         PermissionCheckEvent.EVENT.register(app.permissions);
         OptionRequestEvent.EVENT.register(app.options);

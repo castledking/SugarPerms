@@ -38,6 +38,8 @@ import me.lucko.luckperms.bukkit.inject.server.LuckPermsDefaultsMap;
 import me.lucko.luckperms.bukkit.inject.server.LuckPermsPermissionMap;
 import me.lucko.luckperms.bukkit.inject.server.LuckPermsSubscriptionMap;
 import me.lucko.luckperms.common.api.LuckPermsApiProvider;
+import me.lucko.luckperms.common.backup.oldplugin.OldPluginImport;
+import me.lucko.luckperms.common.cacheddata.result.TristateResult;
 import me.lucko.luckperms.common.calculator.CalculatorFactory;
 import me.lucko.luckperms.common.command.access.CommandPermission;
 import me.lucko.luckperms.common.config.ConfigKeys;
@@ -54,12 +56,16 @@ import me.lucko.luckperms.common.model.manager.user.StandardUserManager;
 import me.lucko.luckperms.common.plugin.AbstractLuckPermsPlugin;
 import me.lucko.luckperms.common.plugin.util.AbstractConnectionListener;
 import me.lucko.luckperms.common.sender.Sender;
+import me.lucko.luckperms.common.verbose.event.CheckOrigin;
 import net.luckperms.api.LuckPerms;
 import net.luckperms.api.query.QueryOptions;
+import net.luckperms.api.util.Tristate;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Event;
+import org.bukkit.event.block.BlockBreakEvent;
+import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.server.ServerCommandEvent;
 import org.bukkit.permissions.Permission;
@@ -175,6 +181,28 @@ public class LPBukkitPlugin extends AbstractLuckPermsPlugin {
                 e.setCommand(""); // this event can't be cancelled
             }
         });
+        getEvents().on(Event.Type.BLOCK_PLACE, Event.Priority.High, BlockPlaceEvent.class, e -> {
+            if (mayNotBuild(e.getPlayer())) {
+                e.setBuild(false);
+            }
+        });
+        getEvents().on(Event.Type.BLOCK_BREAK, Event.Priority.High, BlockBreakEvent.class, e -> {
+            if (mayNotBuild(e.getPlayer())) {
+                e.setCancelled(true);
+            }
+        });
+    }
+
+    /** The old Permissions plugin protected all blocks from some groups. Only set by an import of its files. */
+    private boolean mayNotBuild(Player player) {
+        User user = player == null ? null : getUserManager().getIfLoaded(this.contextManager.getUniqueId(player));
+        if (user == null) {
+            return false;
+        }
+        TristateResult result = user.getCachedData().getPermissionData(this.contextManager.getQueryOptions(player))
+                .checkPermission(OldPluginImport.BUILD, CheckOrigin.INTERNAL);
+        // a denied * is not about this
+        return result.result() == Tristate.FALSE && result.node() != null && result.node().getKey().equals(OldPluginImport.BUILD);
     }
 
     private boolean isBlockedOpCommand(CommandSender sender, String command) {
